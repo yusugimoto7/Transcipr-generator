@@ -1376,6 +1376,7 @@ const REASON_FA = [
   ["a step took too long", "یک مرحله بیش از حد طول کشید و متوقف شد"],
   ["the video tool (ffmpeg) refused", "ابزار ساخت ویدیو (ffmpeg) یک مرحله از ساخت ویدیو رو قبول نکرد"],
   ["the editing machine ran out of memory", "حافظهٔ ماشین ویرایش تموم شد"],
+  ["GitHub did not start the editing machine", "GitHub اصلاً ماشین ویرایش رو روشن نکرد: پرداخت حساب GitHub ناموفق بوده یا سقف هزینه‌اش پر شده (GitHub → Settings → Billing and plans). بعد از درست شدنش «ادامه از همون‌جا» رو بزن"],
 ];
 function reasonText(err) {
   const hit = REASON_FA.find(([en]) => String(err).startsWith(en));
