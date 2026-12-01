@@ -18,7 +18,7 @@ import { splitSlideText, parseOwnSlides } from "../lib/slide-text";
 import { L, uiDir, isFa } from "../lib/i18n";
 import { lookForBenchmark } from "../lib/video-looks";
 import { STORY_BACKGROUNDS, STORY_BG_ORDER, STORY_BG_NAMES, isHexColour } from "../lib/story/colours";
-import { Archive, Check, ChevronDown, Flag, Clapperboard, FileText, GalleryHorizontal, Images, Lightbulb, Link2, Megaphone, Search, Mail, Newspaper, Pin, PinOff, RefreshCw, Send, Smartphone, Sparkles, Trash2, X, Maximize2, Minimize2 } from "lucide-react";
+import { Archive, Check, ChevronDown, Flag, Clapperboard, FileText, GalleryHorizontal, Images, Lightbulb, Link2, Megaphone, Search, Mail, Newspaper, Pin, PinOff, RefreshCw, Send, Share2, Smartphone, Sparkles, Trash2, X, Maximize2, Minimize2 } from "lucide-react";
 
 /* ============================================================
    SUGIMOTO VISA — Video Topic Engine
@@ -2058,6 +2058,37 @@ function FlagBadge({ flag, large = false }) {
 }
 
 // On the topic page: mark it for the team, for chosen people, with a note; or take the mark off.
+// The topic's own link, for a teammate (Hamed, Dec 1 2026: "a share-link button, to share this topic
+// with the rest of the team"): the phone's share sheet where there is one, else the link is copied.
+// It opens the same topic for anyone signed in; it changes nobody's access.
+function ShareTopicLink({ topic, style }) {
+  const [done, setDone] = useState(false);
+  const share = async () => {
+    const url = window.location.origin + topicHref(topic);
+    const title = headlineOf(topic) || topic.title_fa || "";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setDone(true);
+      setTimeout(() => setDone(false), 2500);
+    } catch (_) {
+      window.prompt(L("لینک این موضوع:", "This topic's link:"), url);
+    }
+  };
+  return (
+    <button className="ui-btn" onClick={share} style={{ ...style, display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <Share2 size={14} aria-hidden /> {done ? L("لینک کپی شد", "Link copied") : L("اشتراک لینک", "Share link")}
+    </button>
+  );
+}
+
 function FlagBar({ topic, flag, onFlag }) {
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState(null);
@@ -2096,6 +2127,7 @@ function FlagBar({ topic, flag, onFlag }) {
               <Flag size={14} aria-hidden /> {L("علامت برای کار (تیم خبردار می‌شه)", "Mark to work on (the team is notified)")}
             </button>
           )}
+          <ShareTopicLink topic={topic} style={pill(false)} />
         </div>
       )}
       {open && (
