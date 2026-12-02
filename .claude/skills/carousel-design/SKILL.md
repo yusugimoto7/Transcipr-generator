@@ -47,3 +47,5 @@ The Oct 12 "evergreen ideas" commit accidentally deleted `parseSlides`, `normali
   the caption, at most 10 slides. The slides are saved as a draft so the editor shows them; «Design
   slides» draws them in the chosen template (mode `draw`, no supplement search). A topic for such
   content can be added by its title alone (Studio → research, «افزودن به‌عنوان موضوع»).
+
+Dec 2 2026 (Hamed: «شماره صفحه رو همیشه از روی کروسل بردار»): **no slide number on a carousel, ever.** The picture prompt used to ask for a small «2/4» in a top corner; after one slide was deleted the numbers were also wrong (1/4, 2/4, 3/4 on a three-slide carousel). `slidePrompt` in `lib/carousel.js` now forbids any page number, counter or progress dots and no longer tells the image model which slide of how many it is; `editPrompt` (✏️) removes one that is already there. Slides drawn before keep theirs until they are drawn again (↻) or edited (✏️).
