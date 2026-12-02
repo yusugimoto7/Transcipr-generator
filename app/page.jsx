@@ -1103,7 +1103,8 @@ export default function App() {
     if (!j) continue;
     if (!carouselJob || (j.startedAt || 0) > (carouselJob.startedAt || 0)) carouselJob = j;
   }
-  if (carouselJob && carouselJob.result && (carouselJob.result.slides || []).length) carousel = carouselJob.result;
+  // a carousel just deleted has no slides and is still the newest state
+  if (carouselJob && carouselJob.result && ((carouselJob.result.slides || []).length || carouselJob.result.cleared)) carousel = carouselJob.result;
   const sendJob = LJ("carousel_send");
   if (carousel && sendJob && sendJob.status === "done" && sendJob.result && sendJob.result.sent) {
     carousel = { ...carousel, sent: { ...(carousel.sent || {}), ...sendJob.result.sent } };
@@ -4434,6 +4435,16 @@ function CarouselPanel({ topic, carousel, job, readJob: readJobAll = null, sendJ
     if (!window.confirm(L("به نسخهٔ قبلی برگردیم؟ نسخهٔ فعلی جاش رو می‌گیره و با دوباره زدن همین دکمه برمی‌گرده.", "Go back to the earlier version? The current one takes its place, and pressing this again brings it back."))) return;
     onJob("carousel", { mode: "restore" });
   };
+  // Deleting (Hamed, Dec 2 2026): one slide or the whole carousel, each asked once more; the version
+  // before stays behind «Earlier version».
+  const removeSlide = (n) => {
+    if (!window.confirm(L(`اسلاید ${n} پاک بشه؟ بقیهٔ اسلایدها همون‌طور می‌مونن و با «نسخهٔ قبلی» برمی‌گرده.`, `Delete slide ${n}? The other slides stay as they are, and “Earlier version” brings it back.`))) return;
+    onJob("carousel", { mode: "remove", num: n });
+  };
+  const clearAll = () => {
+    if (!window.confirm(L("کل این کاروسل پاک بشه؟ پست‌هایی که قبلاً ازش در تقویم ساخته شده دست نمی‌خورن.", "Delete this whole carousel? Posts already made from it on the calendar are not touched."))) return;
+    onJob("carousel", { mode: "clear" });
+  };
   const [draft, setDraft] = useState([]); // [{ title, body }] being edited
   const [capOpen, setCapOpen] = useState(false);
   const [capText, setCapText] = useState("");
@@ -4545,7 +4556,19 @@ function CarouselPanel({ topic, carousel, job, readJob: readJobAll = null, sendJ
     cursor: "pointer", fontFamily: font,
   });
 
-  if (!slides.length && !running && !form && !failed) return null;
+  if (!slides.length && !running && !form && !failed) {
+    // a carousel just deleted: one line to bring it back
+    if (carousel && carousel.cleared && carousel.before)
+      return (
+        <div dir={uiDir()} style={{ fontFamily: FONT, fontSize: 12.5, color: C.text2, margin: "8px 0", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {L("کاروسل پاک شد.", "The carousel was deleted.")}
+          <button className="ui-btn" onClick={() => onJob("carousel", { mode: "restore" })} style={{ background: "transparent", border: `1px solid ${C.line}`, borderRadius: 9, padding: "4px 10px", color: C.text2, cursor: "pointer", fontSize: 12.5, fontFamily: FONT }}>
+            ↩ {L("برگرداندن", "Bring it back")}
+          </button>
+        </div>
+      );
+    return null;
+  }
   return (
     <Section title={L("پست کاروسل", "Carousel post") + (lang === "en" ? L(" · انگلیسی", " · English") : "")}>
 
@@ -4683,6 +4706,8 @@ function CarouselPanel({ topic, carousel, job, readJob: readJobAll = null, sendJ
             ? L("در حال ذخیره…", "Saving…")
             : mode === "restore"
             ? L("در حال برگرداندن نسخهٔ قبلی…", "Going back to the earlier version…")
+            : mode === "remove" || mode === "clear"
+            ? L("در حال پاک کردن…", "Deleting…")
             : stage === "writing"
             ? L("در حال نوشتن متن اسلایدها…", "Writing the slide text…")
             : slides.length
@@ -4760,6 +4785,9 @@ function CarouselPanel({ topic, carousel, job, readJob: readJobAll = null, sendJ
                 )}
                 <button className="ui-btn" onClick={() => setForm(true)} style={{ background: "transparent", border: "none", color: C.text2, cursor: "pointer", fontSize: 12.5, fontFamily: fa }}>
                   ↻ {L("از نو (بدون نسخهٔ قبلی)", "Start over (without the last version)")}
+                </button>
+                <button className="ui-btn" onClick={clearAll} title={L("کل این کاروسل پاک بشه", "Delete this whole carousel")} style={{ background: "transparent", border: `1px solid ${alpha(C.reject, 0.4)}`, borderRadius: 9, padding: "5px 10px", color: C.reject, cursor: "pointer", fontSize: 12.5, fontFamily: fa, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <Trash2 size={13} aria-hidden /> {L("پاک کردن", "Delete")}
                 </button>
               </span>
             )}
@@ -4845,6 +4873,11 @@ function CarouselPanel({ topic, carousel, job, readJob: readJobAll = null, sendJ
                       <button className="ui-btn" onClick={() => onJob("carousel_slide", { num: sl.num })} title={L("این اسلاید از اول دوباره کشیده بشه", "Draw this slide again from scratch")} style={{ background: "transparent", border: `1px solid ${C.line}`, borderRadius: 8, padding: "2px 8px", cursor: "pointer", fontSize: 11.5, color: C.text2 }}>
                         ↻
                       </button>
+                      {slides.length > 1 && (
+                        <button className="ui-btn" onClick={() => removeSlide(sl.num)} title={L("این اسلاید پاک بشه", "Delete this slide")} aria-label={L("پاک کردن اسلاید ", "Delete slide ") + sl.num} style={{ background: "transparent", border: `1px solid ${alpha(C.reject, 0.4)}`, borderRadius: 8, padding: "2px 7px", cursor: "pointer", color: C.reject, display: "inline-flex", alignItems: "center" }}>
+                          <Trash2 size={12} aria-hidden />
+                        </button>
+                      )}
                     </span>
                   )}
                 </div>
