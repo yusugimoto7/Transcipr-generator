@@ -1737,10 +1737,12 @@ function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRe
   const event = (t) => Math.max(pickedOf(t), arrived(t));
   const touched = (t) => (ws[topicKey(t)] || {}).updatedAt || 0;
   const pinAt = (t) => pins[topicKey(t)] || 0;
-  // marked for the team: above everything but this device's pins, newest mark first
-  const flagAt = (t) => (flagOf(t) && stateOf(t) !== "rejected" ? flagOf(t).at || 1 : 0);
+  // A mark for the team does not move the card (Hamed, Dec 3 2026: «فلگ رو پین نکن، فقط فلگ باشه و
+  // بشه فیلتر کرد»): it stays where its date puts it, with its red border and badge, and is found
+  // through the «برای کار» filter, where the newest mark comes first.
+  const flagAt = (t) => (filter === "flagged" && flagOf(t) ? flagOf(t).at || 1 : 0);
   if (!plain) rows.sort((a, b) => pinAt(b.t) - pinAt(a.t) || flagAt(b.t) - flagAt(a.t) || event(b.t) - event(a.t) || touched(b.t) - touched(a.t) || a.i - b.i);
-  // The newsletter keeps its priority order, with the marked and picked topics on top.
+  // The newsletter keeps its priority order, with the picked topics on top.
   else rows.sort((a, b) => flagAt(b.t) - flagAt(a.t) || pickedOf(b.t) - pickedOf(a.t) || (pickedOf(a.t) ? touched(b.t) - touched(a.t) : 0) || a.i - b.i);
   const TONE = { all: C.text, pending: C.teal, approved: C.success, rejected: C.reject, flagged: FLAG_RED };
 
