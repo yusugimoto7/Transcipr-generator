@@ -1,6 +1,7 @@
 import { deskStatus } from "../../../lib/alerts/desk";
 import { pollNewsLane, newsLaneStatus } from "../../../lib/news-lane";
 import { pollMailLane, mailLaneStatus } from "../../../lib/mail-lane";
+import { drawAlertsStatus } from "../../../lib/alerts/draws";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,8 @@ export async function GET(request) {
   const desk = await deskStatus();
   const news = newsLaneStatus();
   const mail = mailLaneStatus();
-  if (q.get("json") === "1") return Response.json({ desk, news, mail }, { headers: { "Cache-Control": "no-store" } });
+  const draws = drawAlertsStatus();
+  if (q.get("json") === "1") return Response.json({ desk, news, mail, draws }, { headers: { "Cache-Control": "no-store" } });
   const sent = desk.sent.map((x) => `<tr><td>${esc(hm(x.at))}</td><td>${esc(x.source)}</td><td><span dir="auto">${esc(x.title_fa)}</span><br><span class="dim">${esc(x.headline)}</span></td></tr>`).join("");
   const judged = desk.judged
     .slice(0, 40)
@@ -52,6 +54,7 @@ a{color:#0e8a99}.err{color:#b42318}.dim{color:#7a8594;font-size:12px}
 <div class="sub">${desk.enabled ? "On" : "Off (no writing model, or URGENT_ALERTS=off)"} · told today: <b>${desk.today.sent}</b> of at most ${desk.today.limit}${desk.error ? ` · <span class="err">${esc(desk.error)}</span>` : ""}<br>
 Outlets' feeds: ${news.enabled ? `every ${news.every_minutes} min, last ${esc(hm(news.last_poll))} UTC, ${news.today.cards} urgent cards today` : "off"}${news.error ? ` · <span class="err">${esc(news.error)}</span>` : ""}<br>
 Mail: ${mailLine}${mail.error ? ` · <span class="err">${esc(mail.error)}</span>` : ""}<br>
+Draws told at once (Express Entry, BC PNP; Ontario's through the official pages): ${draws.enabled ? `watching ${esc(draws.programs.join(", ") || "nothing yet")}, last ${esc(hm(draws.last_poll))} UTC${draws.router ? "" : ' · <span class="err">BC PNP needs DRAWS_ROUTER_URL</span>'}` : "off"}${draws.error ? ` · <span class="err">${esc(draws.error)}</span>` : ""}<br>
 <a href="/api/watch">Official pages</a> · <a href="/api/social-lane">Followed accounts</a> · <a href="?poll=1">Read the feeds and the mail now</a> · <a href="?json=1">JSON</a></div>
 <h3>What the team was told (last three days)</h3><table>${sent || "<tr><td colspan=3>nothing yet</td></tr>"}</table>
 <h3>What the desk judged</h3><table>${judged || "<tr><td colspan=3>—</td></tr>"}</table>

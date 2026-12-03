@@ -153,8 +153,10 @@ as the change**, in the team's own words where possible, with the date.
 - **What is a notification (Hamed, Dec 3 2026).** Every source is read every five minutes on the
   server, whether or not the app is open. A notification is only for news that is urgent and new
   to us: the urgent desk (`lib/alerts/desk.js`) judges each batch and tells the team once per story,
-  whichever source brought it first. A changed rule, fee, cap or deadline, a new or closed pathway,
-  an Ontario / BC / Alberta draw, a practice-changing court decision and «اعلام در راهه» (a minister
+  whichever source brought it first, and never a story the followed sources already carried in the
+  last week (first-hand only: Dec 3 2026, an outlet's write-up of three-day-old Ontario draws was
+  told as urgent and Hamed objected). Express Entry rounds, OINP draws and BC PNP draws are told
+  at once; no other province's draw is, Alberta included. A changed rule, fee, cap or deadline, a new or closed pathway, a practice-changing court decision and «اعلام در راهه» (a minister
   will announce something on immigration) are urgent; explainers, opinion, reminders, statistics
   and federal Express Entry rounds are not. If the team says there are too many or too few
   notifications, change the criteria in `urgentDeskPrompt`, not the lanes.

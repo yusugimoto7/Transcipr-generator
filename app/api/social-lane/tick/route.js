@@ -2,6 +2,7 @@ import { pollSocialLane, laneStatus } from "../../../../lib/social/lane";
 import { pollWatch } from "../../../../lib/watch/pages";
 import { pollNewsLane } from "../../../../lib/news-lane";
 import { pollMailLane } from "../../../../lib/mail-lane";
+import { pollDrawAlerts } from "../../../../lib/alerts/draws";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export async function GET(request) {
   // whether or not anyone has the app open (each lane keeps its own interval).
   pollNewsLane({ reason: "clock" }).catch(() => {});
   pollMailLane({ reason: "clock" }).catch(() => {});
+  pollDrawAlerts().catch(() => {});
   return Response.json(
     { ok: true, started: true, was_polling: before.polling, cards: before.cards, today: before.today, last_poll: before.last_poll, error: before.error },
     { headers: { "Cache-Control": "no-store" } }
