@@ -1,0 +1,58 @@
+# Official pages reader: IRCC's notices and program delivery updates, every ten minutes.
+#
+# The app watches the official update pages itself (lib/watch/pages.js), but canada.ca does not
+# answer the app's server on Render. GitHub's machines are answered, so this job reads those pages
+# (scripts/watch.mjs: entries taken out by rule, the linked page of each recent one fetched) and
+# publishes watch.json as the single force-pushed commit of the `watch-data` branch, which the app
+# reads. It writes no cards and runs no model. Needs no secrets and installs nothing.
+#
+# GitHub starts scheduled jobs late when it is busy (often 5 to 15 minutes); the app's status page
+# (/api/watch) says so when the file is more than an hour old.
+name: watch
+
+on:
+  schedule:
+    - cron: "4-59/10 * * * *" # off the keep-awake job's minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # 22: runs lib/*.js as ES modules without a package.json "type" change
+          node-version: 22
+
+      - name: Load the last read
+        run: |
+          mkdir -p watch-data
+          if git fetch --depth=1 origin watch-data 2>/dev/null; then
+            git show FETCH_HEAD:watch.json > watch-data/watch.json || rm -f watch-data/watch.json
+          fi
+
+      - name: Read the pages
+        run: node scripts/watch.mjs watch-data
+
+      - name: Publish
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd watch-data
+          test -s watch.json || exit 0
+          git init -q -b watch-data
+          git config user.name "watch-bot"
+          git config user.email "watch-bot@users.noreply.github.com"
+          git add watch.json
+          git commit -q -m "watch $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" watch-data
