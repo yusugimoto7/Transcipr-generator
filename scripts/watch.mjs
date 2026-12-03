@@ -17,7 +17,10 @@ import { loadWatchPages, needsReader } from "../lib/watch/list.js";
 
 const dir = process.argv[2] || "watch-data";
 const file = path.join(dir, "watch.json");
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36";
+// Said as what it is. canada.ca leaves a request that calls itself Chrome but is not one hanging
+// until it times out (the first run of this reader, Dec 3 2026), and answers a named bot at once,
+// as it does the daily harvest's page reads.
+const UA = "Mozilla/5.0 (compatible; SugimotoTopicBot/1.0; +https://sugimotovisa.com)";
 const RECENT_MS = 5 * 24 * 3600 * 1000; // the app makes cards of the last 4 days; texts are kept a day longer
 const MAX_TEXTS = 8; // linked pages fetched in one run
 const KEEP = 80; // entries kept per page: the newest are at the top of every one of these pages
