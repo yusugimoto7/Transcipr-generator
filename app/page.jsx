@@ -18,7 +18,7 @@ import { splitSlideText, parseOwnSlides } from "../lib/slide-text";
 import { L, uiDir, isFa } from "../lib/i18n";
 import { lookForBenchmark } from "../lib/video-looks";
 import { STORY_BACKGROUNDS, STORY_BG_ORDER, STORY_BG_NAMES, isHexColour } from "../lib/story/colours";
-import { Archive, Check, ChevronDown, Flag, Clapperboard, FileText, GalleryHorizontal, Images, Lightbulb, Link2, Megaphone, Search, Mail, Newspaper, Pin, PinOff, RefreshCw, Send, Share2, Smartphone, Sparkles, Trash2, X, Maximize2, Minimize2 } from "lucide-react";
+import { Archive, Check, ChevronDown, Flag, Landmark, Clapperboard, FileText, GalleryHorizontal, Images, Lightbulb, Link2, Megaphone, Search, Mail, Newspaper, Pin, PinOff, RefreshCw, Send, Share2, Smartphone, Sparkles, Trash2, X, Maximize2, Minimize2 } from "lucide-react";
 
 /* ============================================================
    SUGIMOTO VISA — Video Topic Engine
@@ -1942,6 +1942,11 @@ function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRe
                   ))}
                   {t.grounding === "headline" && (
                     <span style={{ color: C.orange, border: `1px solid ${alpha(C.orange, 0.5)}`, borderRadius: 99, padding: "0 6px" }}>{L("فقط تیتر", "headline only")}</span>
+                  )}
+                  {t.official && (
+                    <span title={L("خودِ منبع رسمی همین حالا منتشرش کرده؛ هنوز رسانه‌ها ننوشتن", "Published by the official source itself, before the outlets wrote about it")} style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#0f766e", background: alpha("#0f766e", 0.11), borderRadius: 99, padding: "0 7px", fontWeight: 700 }}>
+                      <Landmark size={11} aria-hidden /> {L("منبع رسمی", "Official source")}
+                    </span>
                   )}
                   {t.outlier >= 2 && (
                     <span title={L("تعامل این پست چند برابرِ پست‌های معمول همین اکانت بوده", "This post's engagement compared with that account's usual posts")} style={{ color: "#7c3aed", background: alpha("#7c3aed", 0.1), borderRadius: 99, padding: "0 7px", fontWeight: 700 }}>

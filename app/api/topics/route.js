@@ -12,7 +12,8 @@ import {
 import { loadHarvest, mergeCandidates, relevance, isDrawResult, isOtherProvinceDraw, sourceTier, focusOf } from "../../../lib/candidates";
 import { resolveGoogleNewsUrl } from "../../../lib/gnews";
 import { getInstagramItems } from "../../../lib/social/instagram";
-import { laneCards, laneReady, pollSocialLane, laneStatus } from "../../../lib/social/lane";
+import { laneCards as socialCards, laneReady as socialReady, pollSocialLane, laneStatus } from "../../../lib/social/lane";
+import { watchCards, watchReady, pollWatch } from "../../../lib/watch/pages";
 import { laneClockStatus } from "../../../lib/social/lane-clock";
 import { isReadableText } from "../../../lib/news";
 import { loadSources } from "../../../lib/sources";
@@ -712,7 +713,16 @@ const WARM_MAX_MS = 2 * 60 * 60 * 1000;
 function deckNow() {
   return withLane([...(run ? run.topics : []), ...(cache.topics || [])]);
 }
-// The social lane's cards in front of a deck (they are written outside the runs), one card per story.
+// Cards written outside the runs: what the official pages just published (lib/watch/pages.js),
+// then the followed accounts' posts (the social lane).
+function laneCards() {
+  return [...watchCards(), ...socialCards()];
+}
+async function laneReady() {
+  await Promise.all([socialReady(), watchReady()]);
+}
+
+// The lanes' cards in front of a deck, one card per story.
 function withLane(topics) {
   const seen = new Set();
   const out = [];
@@ -746,6 +756,7 @@ export async function GET(request) {
   if (warm && lexbaseEnabled()) getLexbaseDeck({ waitMs: 0 }).catch(() => {});
   // The social lane's clock runs inside the server; this call is its backstop after a sleep.
   if (warm) pollSocialLane({ reason: "warm" }).catch(() => {});
+  if (warm) pollWatch({ reason: "warm" }).catch(() => {});
   // Instagram tokens die after 60 days unless refreshed; this ten-minute call is the one clock that
   // always runs (the publishing clock may be off). It does real work at most weekly.
   if (warm) import("../../../lib/calendar/channels/instagram").then((m) => m.refreshTokens()).catch(() => {});

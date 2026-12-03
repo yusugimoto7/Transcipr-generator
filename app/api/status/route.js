@@ -1,3 +1,4 @@
+import { watchStatus } from "../../../lib/watch/pages";
 import { memoryNow, memoryHigh } from "../../../lib/heavy";
 import { browserInUse } from "../../../lib/story/hcti";
 import { glossaryStatus } from "../../../lib/glossary";
@@ -271,6 +272,19 @@ export async function GET() {
         ? `${src.rows} rows from the ${src.tab} tab (ticked/rows): ${per}${odd ? ` — ${odd} rows with a section/type the app cannot place` : ""}; details at /api/sources`
         : `not read, using the lists in the code${src.error ? " — " + src.error : ""}`,
     },
+    // The official pages read every ten minutes (lib/watch/pages.js): a page that stopped answering
+    // or changed its layout is the one thing here a person has to notice.
+    (() => {
+      const w = watchStatus();
+      const bad = w.pages.filter((x) => x.last && (!x.last.ok || x.last.error));
+      return {
+        name: "Official pages watch",
+        ok: w.enabled && !bad.length,
+        detail: !w.enabled
+          ? "off (no writing model, or OFFICIAL_WATCH=off)"
+          : `${w.pages.length} pages every ${w.every_minutes} min, last read ${w.last_poll ? w.last_poll.slice(11, 16) + " UTC" : "not yet"}, ${w.today.cards} cards today${bad.length ? " — failing: " + bad.map((x) => `${x.name} (${x.last.error})`).join("; ") : ""}; details at /api/watch`,
+      };
+    })(),
   ];
 
   let rows = "";

@@ -137,6 +137,19 @@ as the change**, in the team's own words where possible, with the date.
   12-18k), and `outlineBlock` tells the writer to cover every part with its figures, say in one line
   when a part has no data, and never fill one in. The page lists the parts above the script.
 - Topic links `/?t=<key>` open in a new tab; Back/Forward stay in the app.
+- **Who is first, and why (study of Dec 3 2026, 2,306 pooled items, Oct 18 to Dec 1).** Nobody has
+  a hidden source. News comes out of a few places: IRCC's own X account and news releases, its
+  Notices and Program delivery updates pages, the provinces' update pages, the Gazette, court
+  decisions, media advisories ("the Minister will announce…"), and channels no tool can read
+  (IMMReps answers, CAPIC meetings, a practitioner's own clients reporting invitations). Kubeir
+  Kamal is first because he watches IRCC's account and those pages and asks his followers; CIC News
+  has reporters and ATIP requests and is within half an hour of a big release but two days late on
+  a small notice; Immigration.ca, INC News and ImmigCanada rewrite 1 to 3 days later; Yalda Ghani
+  is hours behind Kubeir but first in Persian. We followed the retellers, a median 4.5 hours after
+  each post. Hence the official pages watch (`lib/watch/pages.js`): the source itself, read every
+  ten minutes, a card and a notification at once. A card with the «منبع رسمی» badge is the thing
+  to work on first; being first in Persian is the goal. When adding sources, prefer the place the
+  news comes out of over an outlet that reports it.
 
 ## 3. Lexbase newsletter
 
