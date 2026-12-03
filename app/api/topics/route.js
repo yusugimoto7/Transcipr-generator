@@ -14,6 +14,8 @@ import { resolveGoogleNewsUrl } from "../../../lib/gnews";
 import { getInstagramItems } from "../../../lib/social/instagram";
 import { laneCards as socialCards, laneReady as socialReady, pollSocialLane, laneStatus } from "../../../lib/social/lane";
 import { watchCards, watchReady, pollWatch } from "../../../lib/watch/pages";
+import { newsLaneCards, newsLaneReady, pollNewsLane } from "../../../lib/news-lane";
+import { mailLaneCards, mailLaneReady, pollMailLane } from "../../../lib/mail-lane";
 import { laneClockStatus } from "../../../lib/social/lane-clock";
 import { isReadableText } from "../../../lib/news";
 import { loadSources } from "../../../lib/sources";
@@ -714,12 +716,13 @@ function deckNow() {
   return withLane([...(run ? run.topics : []), ...(cache.topics || [])]);
 }
 // Cards written outside the runs: what the official pages just published (lib/watch/pages.js),
-// then the followed accounts' posts (the social lane).
+// the labelled mail (lib/mail-lane.js), the outlets' urgent reports (lib/news-lane.js), then the
+// followed accounts' posts (the social lane).
 function laneCards() {
-  return [...watchCards(), ...socialCards()];
+  return [...watchCards(), ...mailLaneCards(), ...newsLaneCards(), ...socialCards()];
 }
 async function laneReady() {
-  await Promise.all([socialReady(), watchReady()]);
+  await Promise.all([socialReady(), watchReady(), newsLaneReady(), mailLaneReady()]);
 }
 
 // The lanes' cards in front of a deck, one card per story.
@@ -757,6 +760,8 @@ export async function GET(request) {
   // The social lane's clock runs inside the server; this call is its backstop after a sleep.
   if (warm) pollSocialLane({ reason: "warm" }).catch(() => {});
   if (warm) pollWatch({ reason: "warm" }).catch(() => {});
+  if (warm) pollNewsLane({ reason: "warm" }).catch(() => {});
+  if (warm) pollMailLane({ reason: "warm" }).catch(() => {});
   // Instagram tokens die after 60 days unless refreshed; this ten-minute call is the one clock that
   // always runs (the publishing clock may be off). It does real work at most weekly.
   if (warm) import("../../../lib/calendar/channels/instagram").then((m) => m.refreshTokens()).catch(() => {});

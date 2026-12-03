@@ -18,7 +18,7 @@ import { splitSlideText, parseOwnSlides } from "../lib/slide-text";
 import { L, uiDir, isFa } from "../lib/i18n";
 import { lookForBenchmark } from "../lib/video-looks";
 import { STORY_BACKGROUNDS, STORY_BG_ORDER, STORY_BG_NAMES, isHexColour } from "../lib/story/colours";
-import { Archive, Check, ChevronDown, Flag, Landmark, Clapperboard, FileText, GalleryHorizontal, Images, Lightbulb, Link2, Megaphone, Search, Mail, Newspaper, Pin, PinOff, RefreshCw, Send, Share2, Smartphone, Sparkles, Trash2, X, Maximize2, Minimize2 } from "lucide-react";
+import { Archive, CalendarClock, Check, ChevronDown, Flag, Landmark, Siren, Clapperboard, FileText, GalleryHorizontal, Images, Lightbulb, Link2, Megaphone, Search, Mail, Newspaper, Pin, PinOff, RefreshCw, Send, Share2, Smartphone, Sparkles, Trash2, X, Maximize2, Minimize2 } from "lucide-react";
 
 /* ============================================================
    SUGIMOTO VISA — Video Topic Engine
@@ -1944,6 +1944,21 @@ function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRe
                   ))}
                   {t.grounding === "headline" && (
                     <span style={{ color: C.orange, border: `1px solid ${alpha(C.orange, 0.5)}`, borderRadius: 99, padding: "0 6px" }}>{L("فقط تیتر", "headline only")}</span>
+                  )}
+                  {t.urgent && !t.advisory && (
+                    <span title={L("میز خبر این رو فوری و دست‌اول تشخیص داده و برای تیم اعلان فرستاده", "The news desk judged this urgent and new, and notified the team")} style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#b42318", background: alpha("#b42318", 0.1), borderRadius: 99, padding: "0 7px", fontWeight: 700 }}>
+                      <Siren size={11} aria-hidden /> {L("فوری", "Urgent")}
+                    </span>
+                  )}
+                  {t.advisory && (
+                    <span title={L("هنوز اعلام نشده: وزیر قراره اعلامیه بده. برای آماده شدن.", "Not announced yet: a minister is about to. To get ready.")} style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#b54708", background: alpha("#f79009", 0.14), borderRadius: 99, padding: "0 7px", fontWeight: 700 }}>
+                      <CalendarClock size={11} aria-hidden /> {L("اعلام در راهه", "Announcement coming")}
+                    </span>
+                  )}
+                  {t.mail && (
+                    <span title={L("از ایمیل‌هایی که زیر برچسب Topic Engine گذاشتی", "From the mail you put under the Topic Engine label")} style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#475467", background: alpha("#475467", 0.1), borderRadius: 99, padding: "0 7px", fontWeight: 700 }}>
+                      <Mail size={11} aria-hidden /> {L("ایمیل", "Email")}
+                    </span>
                   )}
                   {t.official && (
                     <span title={L("خودِ منبع رسمی همین حالا منتشرش کرده؛ هنوز رسانه‌ها ننوشتن", "Published by the official source itself, before the outlets wrote about it")} style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#0f766e", background: alpha("#0f766e", 0.11), borderRadius: 99, padding: "0 7px", fontWeight: 700 }}>

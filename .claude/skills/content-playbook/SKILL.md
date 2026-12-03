@@ -150,6 +150,17 @@ as the change**, in the team's own words where possible, with the date.
   ten minutes, a card and a notification at once. A card with the «منبع رسمی» badge is the thing
   to work on first; being first in Persian is the goal. When adding sources, prefer the place the
   news comes out of over an outlet that reports it.
+- **What is a notification (Hamed, Dec 3 2026).** Every source is read every five minutes on the
+  server, whether or not the app is open. A notification is only for news that is urgent and new
+  to us: the urgent desk (`lib/alerts/desk.js`) judges each batch and tells the team once per story,
+  whichever source brought it first. A changed rule, fee, cap or deadline, a new or closed pathway,
+  an Ontario / BC / Alberta draw, a practice-changing court decision and «اعلام در راهه» (a minister
+  will announce something on immigration) are urgent; explainers, opinion, reminders, statistics
+  and federal Express Entry rounds are not. If the team says there are too many or too few
+  notifications, change the criteria in `urgentDeskPrompt`, not the lanes.
+- A mark («برای کار») does not move a card in the list (Dec 3 2026); it is found by its filter.
+- Email as a source: only what Hamed puts under the Gmail label «Topic Engine» is read, and a card
+  never carries anything of one client's file.
 
 ## 3. Lexbase newsletter
 

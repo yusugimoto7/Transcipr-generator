@@ -282,7 +282,7 @@ export async function GET() {
         ok: w.enabled && !bad.length,
         detail: !w.enabled
           ? "off (no writing model, or OFFICIAL_WATCH=off)"
-          : `${w.pages.length} pages every ${w.every_minutes} min, last read ${w.last_poll ? w.last_poll.slice(11, 16) + " UTC" : "not yet"}, ${w.today.cards} cards today${bad.length ? " — failing: " + bad.map((x) => `${x.name} (${x.last.error})`).join("; ") : ""}; details at /api/watch`,
+          : `${w.pages.length} pages every ${w.every_minutes} min (urgent news is told by the desk: /api/alerts), last read ${w.last_poll ? w.last_poll.slice(11, 16) + " UTC" : "not yet"}, ${w.today.cards} cards today${bad.length ? " — failing: " + bad.map((x) => `${x.name} (${x.last.error})`).join("; ") : ""}; details at /api/watch`,
       };
     })(),
   ];
