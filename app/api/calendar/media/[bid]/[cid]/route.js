@@ -1,7 +1,6 @@
 import sharp from "sharp";
 import { getBoard, checkId, mediaItems } from "../../../../../../lib/calendar/model";
 import fs from "fs";
-import { Readable } from "stream";
 import { checkMediaSig, openMedia, localCopy } from "../../../../../../lib/calendar/media";
 
 export const runtime = "nodejs";
@@ -62,10 +61,45 @@ function fromDisk(request, { file, size, type }) {
   }
   const headers = { "Content-Type": type || "video/mp4", "Content-Length": String(end - start + 1), "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
   if (m && (m[1] || m[2])) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
-  const body = request.method === "HEAD" ? null : Readable.toWeb(fs.createReadStream(file, { start, end, highWaterMark: 256 * 1024 }));
+  const body = request.method === "HEAD" ? null : diskStream(file, start, end);
   return new Response(body, { status: m && (m[1] || m[2]) ? 206 : 200, headers });
 }
 
 export async function HEAD(request, ctx) {
   return GET(request, ctx);
+}
+
+// Read on demand, a piece at a time; a platform that hangs up mid-file just ends it (Readable.toWeb
+// threw «Controller is already closed» when Instagram dropped a connection).
+function diskStream(file, start, end) {
+  let fd = null;
+  let pos = start;
+  const close = () => {
+    if (fd !== null) fs.close(fd, () => {});
+    fd = null;
+  };
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        if (fd === null) fd = await new Promise((ok, no) => fs.open(file, "r", (e, d) => (e ? no(e) : ok(d))));
+        const len = Math.min(256 * 1024, end - pos + 1);
+        if (len <= 0) {
+          close();
+          return controller.close();
+        }
+        const buf = Buffer.alloc(len);
+        const n = await new Promise((ok, no) => fs.read(fd, buf, 0, len, pos, (e, r) => (e ? no(e) : ok(r))));
+        if (!n) {
+          close();
+          return controller.close();
+        }
+        pos += n;
+        controller.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, n));
+      } catch (e) {
+        close();
+        try { controller.error(e); } catch (_) {}
+      }
+    },
+    cancel: close,
+  });
 }
