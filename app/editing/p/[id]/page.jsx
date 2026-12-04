@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Clapperboard, Copy, Languages, FileCheck, Film, FolderOpen, ImagePlus, Lock, Mic, Scissors, Share2, Sparkles, Subtitles, Trash2, Users, X } from "lucide-react";
+import { CalendarCheck, CalendarPlus, Check, ChevronDown, Clapperboard, Copy, Languages, FileCheck, Film, FolderOpen, ImagePlus, Lock, Mic, Scissors, Share2, Sparkles, Subtitles, Trash2, Users, X } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -1124,6 +1124,13 @@ function Project({ id }) {
 // Every stage's approved file, each its own file in Drive (the cut, the dub, the subtitled file, the
 // graphics file), one click away; and "continue in a new project" for any of them (Hamed, 26 Oct 2026).
 function ApprovedFiles({ p, files }) {
+  // which approved versions are on the content calendar already
+  const [cal, setCal] = useState(null);
+  const loadCal = () => api(`/projects/${p.id}/calendar`).then((d) => setCal(d.cards || [])).catch(() => setCal([]));
+  useEffect(() => {
+    if (files.length) loadCal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.id, files.length]);
   if (!files.length && !p.from) return null;
   return (
     <div className={s.card} style={{ marginBottom: 12 }}>
@@ -1156,12 +1163,56 @@ function ApprovedFiles({ p, files }) {
                 <Link className={s.kbBadge} href={`/editing/new?from=${p.id}&run=${x.run_id}&tab=${x.stage === "cut" ? "subtitles" : "dub"}`}>
                   <Copy size={13} aria-hidden /> {L("ادامه در پروژهٔ جدید", "Continue in a new project")}
                 </Link>
+                <ToCalendar p={p} file={x} cal={cal} onAdded={loadCal} />
               </li>
             ))}
           </ul>
         </>
       )}
     </div>
+  );
+}
+
+// «Add to content calendar» on an approved file (Hamed, Dec 4 2026): a draft Reel card with this file,
+// its caption written on the server from what the video says (its subtitles). Once added, the button
+// opens the card instead; «+» adds a second card for the same version on purpose.
+function ToCalendar({ p, file, cal, onAdded }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const have = (cal || []).filter((c) => c.run_id === file.run_id);
+  const add = async (again = false) => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const d = await api(`/projects/${p.id}/calendar`, { method: "POST", body: { run_id: file.run_id, again } });
+      setMsg(L("کارت ساخته شد؛ کپشن تا یکی دو دقیقه از روی زیرنویس نوشته می‌شه", "Card made; the caption is written from the subtitles within a minute or two"));
+      onAdded();
+      if (d.card) window.open(`/calendar?board=${d.card.board_id}&card=${d.card.id}`, "_blank", "noopener");
+    } catch (e) {
+      setMsg(String(e.message || e));
+    }
+    setBusy(false);
+  };
+  if (have.length) {
+    return (
+      <>
+        <a className={s.kbBadge} href={`/calendar?board=${have[0].board_id}&card=${have[0].id}`} target="_blank" rel="noreferrer">
+          <CalendarCheck size={13} aria-hidden /> {L("در تقویم محتوا", "In the content calendar")}
+        </a>
+        <button className={s.kbBadge} onClick={() => confirm(L("یک کارت دیگه برای همین نسخه ساخته بشه؟", "Make another card for this same version?")) && add(true)} disabled={busy} title={L("یک کارت دیگه", "Another card")} style={{ cursor: "pointer" }}>
+          +
+        </button>
+        {msg && <span className={s.muted}>{msg}</span>}
+      </>
+    );
+  }
+  return (
+    <>
+      <button className={s.kbBadge} onClick={() => add(false)} disabled={busy || cal === null} style={{ cursor: "pointer" }}>
+        <CalendarPlus size={13} aria-hidden /> {busy ? L("در حال ساختن…", "Adding…") : L("افزودن به تقویم محتوا", "Add to content calendar")}
+      </button>
+      {msg && <span className={s.muted}>{msg}</span>}
+    </>
   );
 }
 
