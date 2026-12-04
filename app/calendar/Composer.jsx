@@ -379,9 +379,9 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                       </a>
                     )}
                     {(p.error || p.note) && <span>· {p.error || p.note}</span>}
-                    {admin && ["failed", "unknown", "missed"].includes(p.status) && (
-                      <button className={c.btn} disabled={busy} onClick={() => run(L("پاک شد؛ هر وقت آماده بود دوباره منتشر کن.", "Cleared; publish again when ready."), [{ action: "retry", channel: k }])}>
-                        {L("اجازهٔ یک تلاش دیگر", "Allow another try")}
+                    {admin && (["failed", "unknown", "missed"].includes(p.status) || (p.status === "publishing" && Date.now() - (p.at || 0) > 10 * 60 * 1000)) && (
+                      <button className={c.btn} disabled={busy} onClick={() => run(L("آماده شد؛ اگر ساعتش رسیده، تا یک دقیقه دیگه دوباره منتشر می‌شه، وگرنه «انتشار الان» رو بزن.", "Ready; if its time has passed it goes out within a minute, else press Publish now."), [{ action: "retry", channel: k }])}>
+                        {L("دوباره امتحان کن", "Try again")}
                       </button>
                     )}
                   </div>
