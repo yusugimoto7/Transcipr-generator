@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { getBoard, checkId, mediaItems } from "../../../../../../lib/calendar/model";
 import fs from "fs";
-import { checkMediaSig, openMedia, localCopy } from "../../../../../../lib/calendar/media";
+import { checkMediaSig, openMedia, localCopy, lightCopy } from "../../../../../../lib/calendar/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,8 @@ export async function GET(request, { params }) {
     const item = card && mediaItems(card.media)[i];
     if (!item) return new Response("not found", { status: 404 });
     if (item.kind !== "image") {
-      const copy = await localCopy(item.url);
+      // `v=ig`: the copy made for Instagram (lib/calendar/media.js lightCopy); the signature covers the post, not the variant
+      const copy = q.get("v") === "ig" ? await lightCopy(item.url) : await localCopy(item.url);
       if (copy) return fromDisk(request, copy);
     }
     const res = await openMedia(item.url);
