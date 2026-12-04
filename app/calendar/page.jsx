@@ -1,5 +1,6 @@
 "use client";
 
+import ZonedTimeInput from "../ZonedTimeInput";
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { publishStateOf } from "../../lib/calendar/publishState";
 import { IG_ACCOUNTS, IG_ACCOUNT_NOTES, igPageOf } from "../../lib/calendar/igAccounts";
@@ -956,11 +957,11 @@ function CardEditor({ boardId, cardId, board, users, me, onClose, onChanged, onC
         <>
           <label className="flex flex-col gap-1 text-[13px] text-muted">
             {L("شروع", "Start")}
-            <Input id="start-at" type="datetime-local" value={toLocalInput(card.start_at)} onChange={(e) => commit({ start_at: fromLocalInput(e.target.value) })} />
+            <ZonedTimeInput id="start-at" value={card.start_at} onChange={(iso) => commit({ start_at: iso })} />
           </label>
           <label className="flex flex-col gap-1 text-[13px] text-muted">
             {L("موعد (آماده تا)", "Due (ready by)")}
-            <Input id="due-at" type="datetime-local" value={toLocalInput(card.due_at)} onChange={(e) => commit({ due_at: fromLocalInput(e.target.value) })} />
+            <ZonedTimeInput id="due-at" value={card.due_at} onChange={(iso) => commit({ due_at: iso })} />
           </label>
           {card.due_at && (
             <label className="flex cursor-pointer items-center gap-2 text-sm">

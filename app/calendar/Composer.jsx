@@ -18,6 +18,7 @@ import { L, uiDir } from "../../lib/i18n";
 import { IG_ACCOUNTS, IG_ACCOUNT_NOTES, igPageOf } from "../../lib/calendar/igAccounts";
 import { publishStateOf } from "../../lib/calendar/publishState";
 import { Preview } from "./Previews";
+import ZonedTimeInput from "../ZonedTimeInput";
 import c from "./publishing.module.css";
 
 const cal = (path, opts) => apiAt("/api/calendar", path, opts);
@@ -352,8 +353,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                 ))}
                 {when === "schedule" && (
                   <>
-                  <input id="cmp-when" type="datetime-local" className={c.input} value={toLocal(d.publish_at)} onChange={(e) => setD({ ...d, publish_at: e.target.value ? new Date(e.target.value).toISOString() : null })} />
-                  {d.publish_at && <span className={c.muted} style={{ flexBasis: "100%" }}><Clock size={12} aria-hidden /> {pickerNote(toLocal(d.publish_at))}</span>}
+                  <ZonedTimeInput id="cmp-when" value={d.publish_at} onChange={(iso) => setD({ ...d, publish_at: iso })} inputStyle={{}} noteClassName={c.muted} style={{ flexBasis: "100%" }} />
                   </>
                 )}
               </div>
