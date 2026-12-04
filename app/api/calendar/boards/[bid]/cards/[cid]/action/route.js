@@ -47,6 +47,16 @@ export async function POST(request, { params }) {
         if (!admin) return json({ error: Lfor(request)("فقط حامد می‌تواند یک کانال را دوباره امتحان کند", "only Hamed can try a channel again") }, 403);
         await resetChannel(params.bid, checkId(params.cid), String(body.channel || ""));
         await addEvent(params.cid, g.user.id, `cleared ${body.channel} to try again`);
+        // A post whose time has passed goes out now, not on the clock's next minute (Hamed, Dec 4
+        // 2026: after «Try again» the card showed «Scheduled» and seemed to wait).
+        {
+          const card = (await getBoard(params.bid)).cards.find((c) => c.id === checkId(params.cid));
+          const due = card && (!card.publish_at || new Date(card.publish_at).getTime() <= Date.now());
+          if (due && approvalValid(card) && (platformPosting() || dryRun())) {
+            publishCard(params.bid, params.cid, g.user.id).catch((e) => console.error("[calendar] publish", e));
+            return json({ ok: true, started: true });
+          }
+        }
         return json({ ok: true });
       default:
         return json({ error: "unknown action" }, 400);
