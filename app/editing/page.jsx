@@ -24,7 +24,7 @@ const EMPTY = {
   failed: ["چیزی ناموفق نبوده.", "Nothing failed."],
 };
 
-const STAGE = { cut: ["برش", "Cut"], dub: ["دوبله", "Dub"], subtitles: ["زیرنویس", "Subtitles"], graphics: ["موشن‌گرافیک", "Motion graphics"] };
+const STAGE = { cut: ["برش", "Cut"], dub: ["دوبله", "Dub"], twin: ["توین", "Twin"], subtitles: ["زیرنویس", "Subtitles"], graphics: ["موشن‌گرافیک", "Motion graphics"] };
 
 function Projects({ user }) {
   const admin = user.role === "admin";

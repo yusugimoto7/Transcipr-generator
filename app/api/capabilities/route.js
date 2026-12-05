@@ -1,4 +1,4 @@
-import { videoWorkflowEnabled } from "../../../lib/video";
+import { videoWorkflowEnabled, twinInEditing } from "../../../lib/video";
 import { telegramTarget } from "../../../lib/carousel";
 import { storyEnabled } from "../../../lib/story";
 import { currentUser } from "../../../lib/editing/auth";
@@ -21,7 +21,9 @@ export async function GET(request) {
       carousel: !!process.env.OPENAI_API_KEY,
       story: storyEnabled(),
       telegram: publishing ? { review: false, public: !!telegramTarget("public"), english: !!process.env.TELEGRAM_PUBLIC_CHANNEL_ID_EN } : { review: false, public: false, english: false },
-      video: videoWorkflowEnabled(),
+      video: videoWorkflowEnabled() || twinInEditing(),
+      // twin videos are made as Video Editing projects (voiced like the dubs), not by the n8n workflow
+      twin: twinInEditing(),
       publishing,
     },
     { headers: { "Cache-Control": "no-store" } }

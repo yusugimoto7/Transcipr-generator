@@ -337,6 +337,16 @@ Full detail in `instagram-story`. Essentials:
   `video-benchmarks`. "Change the script" note + regenerate before sending.
 - Video editing rules live in english-sugimotovisa, never in this app: only pauses, false starts
   and retakes are removed.
+- **Dec 5 2026 (Hamed, comparing a twin video spoken by HeyGen's own text-to-speech with a dub of his
+  real footage: he prefers how the dub speaks; and "bring these videos into Video Editing as projects
+  so I can edit them")**: the English video is now a Video Editing project of start `twin`. The worker
+  in english-sugimotovisa voices the script the dub's way (one clip per sentence in his approved voice,
+  the shared speed and pauses of `config/video_process.json`) and the twin lip-syncs to that track;
+  no HeyGen captions (subtitles are the project's Subtitles step). The n8n workflow is only the
+  fallback (`TWIN_VIDEO=n8n`, or Video Editing off). A twin video HeyGen already made is brought in
+  as it is with «آوردن به تدوین ویدیو» on the topic's video panel. What went wrong before: the twin
+  video lived only on the topic and in HeyGen, so it could not be reviewed, cut or subtitled with the
+  rest, and it spoke at another speed and rhythm than the dubs.
 
 ## 10. Pictures in general
 

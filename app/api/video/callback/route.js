@@ -37,7 +37,9 @@ export async function POST(request) {
     requested_at: prev.requested_at || 0,
     requested_by: prev.requested_by || "",
     video_url: str(body.video_url) || prev.video_url || "",
-    page_url: str(body.page_url) || prev.page_url || "",
+    // a video since brought into Video Editing keeps its project: a late callback must not unlink it
+    page_url: prev.project_id ? prev.page_url : str(body.page_url) || prev.page_url || "",
+    ...(prev.project_id ? { project_id: prev.project_id, heygen_url: prev.heygen_url || str(body.page_url) } : {}),
     duration: Number(body.duration) || prev.duration || 0,
     error: status === "failed" ? str(body.error, 500) || "the workflow reported a failure" : "",
     updated_at: Date.now(),

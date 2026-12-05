@@ -1093,6 +1093,9 @@ export default function App() {
   const vj = svJobs.video || null;
   let video = savedVideo;
   if (vj && vj.status === "done" && vj.result && (!video || (vj.result.requested_at || 0) > (video.requested_at || 0))) video = vj.result;
+  // a HeyGen video just brought into Video Editing: the same video, now with its project
+  const vij = svJobs.video_import || null;
+  if (vij && vij.status === "done" && vij.result && video && !video.project_id && (vij.result.requested_at || 0) === (video.requested_at || 0)) video = vij.result;
 
   // The carousel on screen: the newest job result this session, else the
   // saved one. `sent` merges what was sent since.
@@ -1383,6 +1386,7 @@ export default function App() {
           storyJob={storyJob}
           storySendJob={storySendJob}
           videoJob={vj}
+          videoImportJob={vij}
           video={video}
           onRefreshVideo={() => loadSaved(svKey, "video")}
           caps={caps}
@@ -3865,7 +3869,7 @@ function ScriptNote({ topic, tab, script, job, onJob }) {
   );
 }
 
-function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scripts, initialArticle, loading, loadingText = "", error, tab, setTab, copied, onCopy, onBack, onWrite, enError = "", enJob, fixJobs = {}, draftJob, tgPost = null, tgJob = null, articleJob, publishJob, docJob, carousel, carouselJob, carouselReadJob = null, sendJob, story, storyJob, storySendJob, videoJob, video, onRefreshVideo, caps = {}, onJob, lang = "fa", setLang = () => {} }) {
+function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scripts, initialArticle, loading, loadingText = "", error, tab, setTab, copied, onCopy, onBack, onWrite, enError = "", enJob, fixJobs = {}, draftJob, tgPost = null, tgJob = null, articleJob, publishJob, docJob, carousel, carouselJob, carouselReadJob = null, sendJob, story, storyJob, storySendJob, videoJob, videoImportJob = null, video, onRefreshVideo, caps = {}, onJob, lang = "fa", setLang = () => {} }) {
   const f = fieldOf(topic);
   const hasScripts = !!(scripts.fa || scripts.en);
   const active = tab === "fa" ? scripts.fa : scripts.en;
@@ -4038,7 +4042,9 @@ function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scrip
     },
     {
       k: "video", icon: <Clapperboard size={18} />, title: L("ویدیوی انگلیسی", "English video"), tone: C.orangeDeep,
-      sub: L("ویدیوی آواتار HeyGen از اسکریپت انگلیسی", "HeyGen avatar video from the English script"),
+      sub: caps.twin
+        ? L("ویدیوی توین از اسکریپت انگلیسی، با صدای دوبله‌ها، در تدوین ویدیو", "Twin video from the English script, voiced like the dubs, in Video Editing")
+        : L("ویدیوی آواتار HeyGen از اسکریپت انگلیسی", "HeyGen avatar video from the English script"),
       disabled: !hasScripts,
       onClick: () => setComposer(true),
       status:
@@ -4346,7 +4352,7 @@ function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scrip
       {/* English video */}
       {!loading && !error && (videoJob || video) && (
         <Section title={L("ویدیوی انگلیسی", "English video")} innerRef={videoRef}>
-          <VideoPanel job={videoJob} video={video} onRefresh={onRefreshVideo} onOpen={() => setComposer(true)} />
+          <VideoPanel job={videoJob} video={video} onRefresh={onRefreshVideo} onOpen={() => setComposer(true)} twin={!!caps.twin} importJob={videoImportJob} onImport={() => onJob("video_import", {})} />
         </Section>
       )}
 
@@ -4370,6 +4376,7 @@ function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scrip
         <VideoComposer
           topic={topic}
           enabled={!!caps.video}
+          twin={!!caps.twin}
           initial={draft || videoDraftFrom(scripts.en, video && video.request)}
           savedScript={scripts.en}
           draftJob={draftJob}
@@ -6206,7 +6213,7 @@ function videoDraftFrom(script, last) {
   };
 }
 
-function VideoComposer({ topic, enabled, initial, savedScript, draftJob, onDraft, onClose, onFit, onSubmit }) {
+function VideoComposer({ topic, enabled, twin = false, initial, savedScript, draftJob, onDraft, onClose, onFit, onSubmit }) {
   const [d, setD] = useState(initial);
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
   const [change, setChange] = useState("");
@@ -6417,9 +6424,15 @@ function VideoComposer({ topic, enabled, initial, savedScript, draftJob, onDraft
               ))}
             </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-              <button className="ui-btn" onClick={() => set({ captions: !d.captions })} style={chip(d.captions)}>{d.captions ? "✓ " : ""}{L("زیرنویس روی ویدیو", "Burn in captions")}</button>
-              <button className="ui-btn" onClick={() => set({ voice: "primary" })} style={chip(d.voice === "primary")}>{L("صدا: کلون اصلی", "Voice: main clone")}</button>
-              <button className="ui-btn" onClick={() => set({ voice: "secondary" })} style={chip(d.voice === "secondary")}>{L("صدا: کلون دوم", "Voice: second clone")}</button>
+              {twin ? (
+                <div style={hint}>{L("صدا مثل دوبله‌ها ساخته می‌شه (جمله‌به‌جمله، با صدای تأییدشدهٔ حامد) و زیرنویس بعد از تأیید، از مرحلهٔ «زیرنویس» تدوین ویدیو میاد.", "The voice is made like the dubs (sentence by sentence, Hamed's approved voice); subtitles come from Video Editing's Subtitles step after approval.")}</div>
+              ) : (
+                <>
+                  <button className="ui-btn" onClick={() => set({ captions: !d.captions })} style={chip(d.captions)}>{d.captions ? "✓ " : ""}{L("زیرنویس روی ویدیو", "Burn in captions")}</button>
+                  <button className="ui-btn" onClick={() => set({ voice: "primary" })} style={chip(d.voice === "primary")}>{L("صدا: کلون اصلی", "Voice: main clone")}</button>
+                  <button className="ui-btn" onClick={() => set({ voice: "secondary" })} style={chip(d.voice === "secondary")}>{L("صدا: کلون دوم", "Voice: second clone")}</button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -6435,7 +6448,11 @@ function VideoComposer({ topic, enabled, initial, savedScript, draftJob, onDraft
           >
             🎬 {L(`ساخت ویدیو${seconds >= 10 ? " " + fmtDur(seconds) : ""}`, `Generate ${seconds >= 10 ? fmtDur(seconds) + " " : ""}video`)}
           </button>
-          <div style={{ ...hint, textAlign: "center", marginTop: 7 }}>{L("ورک‌فلو ویدیو رو در HeyGen می‌سازه و نتیجه رو برای تأیید به تلگرام می‌فرسته.", "The workflow renders in HeyGen and sends the result to Telegram for approval.")}</div>
+          <div style={{ ...hint, textAlign: "center", marginTop: 7 }}>
+            {twin
+              ? L("ویدیو به‌عنوان یک پروژه در «تدوین ویدیو» ساخته می‌شه: همون‌جا بازبینی، ویرایش و تأییدش می‌کنی.", "The video is made as a project in Video Editing: you review, edit and approve it there.")
+              : L("ورک‌فلو ویدیو رو در HeyGen می‌سازه و نتیجه رو برای تأیید به تلگرام می‌فرسته.", "The workflow renders in HeyGen and sends the result to Telegram for approval.")}
+          </div>
         </div>
       </div>
     </div>
@@ -6444,7 +6461,7 @@ function VideoComposer({ topic, enabled, initial, savedScript, draftJob, onDraft
 
 // Where the English video stands: sent, rendering, ready (with links) or
 // failed. Asks the server every 20 seconds while the workflow is working.
-function VideoPanel({ job, video, onRefresh, onOpen }) {
+function VideoPanel({ job, video, onRefresh, onOpen, twin = false, importJob = null, onImport = null }) {
   const refreshRef = useRef(onRefresh);
   refreshRef.current = onRefresh;
   const st = video && video.status;
@@ -6458,14 +6475,19 @@ function VideoPanel({ job, video, onRefresh, onOpen }) {
   const sending = !!job && job.status === "running";
   const sendErr = job && job.status === "error" && !(video && video.requested_at > (job.startedAt || 0)) ? job.error : "";
   const req = (video && video.request) || {};
+  // made as a Video Editing project (its page is the project), or an earlier HeyGen video that can become one
+  const inEditing = !!(video && video.project_id);
+  const canImport = twin && !inEditing && !!onImport && st === "done" && /heygen\.com\/videos\/[0-9a-f]{32}/.test(String((video && video.page_url) || ""));
+  const importing = !!importJob && importJob.status === "running";
+  const importErr = importJob && importJob.status === "error" ? importJob.error : "";
   const tone = sendErr || st === "failed" ? C.reject : st === "done" ? C.success : C.orange;
   const title = sending
-    ? L("در حال ارسال به ورک‌فلوی ویدیو…", "Sending to the video workflow…")
-    : sendErr ? L("به ورک‌فلوی ویدیو وصل نشد", "Could not reach the video workflow")
-    : st === "requested" ? L("درخواست شد · در انتظار ورک‌فلو", "Requested · waiting for the workflow")
+    ? (twin ? L("در حال ساخت پروژه در تدوین ویدیو…", "Making the project in Video Editing…") : L("در حال ارسال به ورک‌فلوی ویدیو…", "Sending to the video workflow…"))
+    : sendErr ? (twin ? L("پروژهٔ ویدیو ساخته نشد", "The video project could not be made") : L("به ورک‌فلوی ویدیو وصل نشد", "Could not reach the video workflow"))
+    : st === "requested" ? (inEditing ? L("در تدوین ویدیو در حال ساخته · صدا و بعد توین", "Being made in Video Editing · the voice, then the twin") : L("درخواست شد · در انتظار ورک‌فلو", "Requested · waiting for the workflow"))
     : st === "rendering" ? L("در حال ساخت در HeyGen…", "Rendering in HeyGen…")
-    : st === "done" ? L("ویدیو آماده است", "Video ready")
-    : st === "failed" ? L("ورک‌فلو خطا گزارش داد", "The workflow reported a failure")
+    : st === "done" ? (inEditing ? L("ویدیو در تدوین ویدیو است · بازبینی و ویرایش از همون‌جا", "The video is in Video Editing · review and edit it there") : L("ویدیو آماده است", "Video ready"))
+    : st === "failed" ? (inEditing ? L("ساخت ویدیو متوقف شد؛ از پروژه می‌شه ادامه داد", "The video stopped; it can be continued from its project") : L("ورک‌فلو خطا گزارش داد", "The workflow reported a failure"))
     : L("ویدیو", "Video");
   const link = { display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 11, padding: "9px 13px", fontSize: 13, fontWeight: 700, textDecoration: "none", fontFamily: FONT };
 
@@ -6482,7 +6504,7 @@ function VideoPanel({ job, video, onRefresh, onOpen }) {
       {req.duration_sec > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10, fontSize: 11.5, color: C.text2 }}>
           <span style={{ background: C.surfaceHi, borderRadius: 99, padding: "3px 9px" }}>⏱ {fmtDur(req.duration_sec)}</span>
-          {req.format && <span style={{ background: C.surfaceHi, borderRadius: 99, padding: "3px 9px" }}>▭ {req.format.aspect_ratio}{req.format.captions ? L(" · زیرنویس", " · captions") : ""}</span>}
+          {req.format && <span style={{ background: C.surfaceHi, borderRadius: 99, padding: "3px 9px" }}>▭ {req.format.aspect_ratio}{req.format.captions && !inEditing ? L(" · زیرنویس", " · captions") : ""}</span>}
           {req.script_en && <span style={{ background: C.surfaceHi, borderRadius: 99, padding: "3px 9px" }}>{L(`${wordCount(req.script_en)} کلمه`, `${wordCount(req.script_en)} words`)}</span>}
           {req.benchmark && req.benchmark.url && (
             <a href={req.benchmark.url} target="_blank" rel="noopener noreferrer" style={{ background: alpha(C.teal, 0.1), color: C.teal, borderRadius: 99, padding: "3px 9px", textDecoration: "none", fontWeight: 600 }}>
@@ -6491,13 +6513,23 @@ function VideoPanel({ job, video, onRefresh, onOpen }) {
           )}
         </div>
       )}
-      {waiting && <div style={{ marginTop: 8, fontSize: 11.5, color: C.text3 }}>{L("HeyGen معمولاً چند دقیقه طول می‌کشه. می‌تونی از این صفحه بری؛ نتیجه با موضوع ذخیره می‌شه.", "HeyGen usually takes a few minutes. You can leave this page; the result is saved with the topic.")}</div>}
+      {waiting && <div style={{ marginTop: 8, fontSize: 11.5, color: C.text3 }}>{inEditing
+        ? L("معمولاً ده تا بیست دقیقه طول می‌کشه. می‌تونی از این صفحه بری؛ وقتی آمادهٔ بازبینی شد اعلان میاد.", "It usually takes ten to twenty minutes. You can leave this page; a notification comes when it is ready for review.")
+        : L("HeyGen معمولاً چند دقیقه طول می‌کشه. می‌تونی از این صفحه بری؛ نتیجه با موضوع ذخیره می‌شه.", "HeyGen usually takes a few minutes. You can leave this page; the result is saved with the topic.")}</div>}
+      {importErr && <div style={{ marginTop: 6, fontSize: 12, color: C.reject }}>⚠️ {importErr}</div>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
         {st === "done" && video.video_url && (
           <a href={video.video_url} target="_blank" rel="noopener noreferrer" className="ui-btn" style={{ ...link, background: C.orange, color: "#fff" }}>▶ {L("تماشا / دانلود", "Watch / download")}</a>
         )}
-        {video && video.page_url && (
+        {inEditing ? (
+          <a href={video.page_url || `/editing/p/${video.project_id}`} className="ui-btn" style={{ ...link, background: st === "done" ? C.surface : C.orange, color: st === "done" ? C.text : "#fff", border: `1px solid ${st === "done" ? C.line : C.orange}` }}>{L("باز کردن در تدوین ویدیو", "Open in Video Editing")}</a>
+        ) : video && video.page_url ? (
           <a href={video.page_url} target="_blank" rel="noopener noreferrer" className="ui-btn" style={{ ...link, background: C.surface, color: C.text, border: `1px solid ${C.line}` }}>{L("باز کردن در HeyGen", "Open in HeyGen")} ↗</a>
+        ) : null}
+        {canImport && (
+          <button className="ui-btn" disabled={importing} onClick={onImport} style={{ ...link, background: C.surface, color: C.text, border: `1px solid ${C.line}`, cursor: importing ? "default" : "pointer", opacity: importing ? 0.6 : 1 }}>
+            {importing ? L("در حال آوردن…", "Bringing it in…") : L("آوردن به تدوین ویدیو", "Bring into Video Editing")}
+          </button>
         )}
         {!sending && (
           <button className="ui-btn" onClick={onOpen} style={{ ...link, background: "transparent", color: C.text2, border: `1px solid ${C.line}`, cursor: "pointer" }}>
