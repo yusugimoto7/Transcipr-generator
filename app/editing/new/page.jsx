@@ -26,7 +26,7 @@ const TABS = [
 // Subtitle choices in words, turned into pixels for the frame (portrait 1080x1920, landscape
 // 1920x1080). 0 keeps the approved style; the worker keeps every value inside its safe bounds.
 // The approved files a project can be started from, in stage order (lib/editing/projects.js STAGES).
-const STAGE = { cut: ["برش", "Cut"], dub: ["دوبله", "Dub"], subtitles: ["زیرنویس", "Subtitles"], graphics: ["موشن‌گرافیک", "Motion graphics"] };
+const STAGE = { cut: ["برش", "Cut"], dub: ["دوبله", "Dub"], twin: ["توین", "Twin"], subtitles: ["زیرنویس", "Subtitles"], graphics: ["موشن‌گرافیک", "Motion graphics"] };
 
 const fmt = (sec) => {
   const n = Math.round(Number(sec) || 0);

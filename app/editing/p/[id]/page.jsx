@@ -35,19 +35,22 @@ function Fold({ title, count, children, extra = null }) {
 }
 
 // Stages after the cut (english-sugimotovisa: video-transcribe, video-motion-graphics skills).
-const STAGE = { cut: ["برش", "Cut"], dub: ["دوبله", "Dub"], subtitles: ["زیرنویس", "Subtitles"], graphics: ["موشن‌گرافیک", "Motion graphics"] };
+const STAGE = { cut: ["برش", "Cut"], dub: ["دوبله", "Dub"], twin: ["ویدیوی توین", "Twin video"], subtitles: ["زیرنویس", "Subtitles"], graphics: ["موشن‌گرافیک", "Motion graphics"] };
 const stageOf = (r) => (r && r.stage) || "cut";
 const runName = (r) =>
   stageOf(r) === "cut"
     ? L(`نسخهٔ ${r.version}`, `Version ${r.version}`)
     : stageOf(r) === "dub"
       ? L(`دوبله ${r.version}`, `Dub ${r.version}`)
+    : stageOf(r) === "twin"
+      ? L(`توین ${r.version}`, `Twin ${r.version}`)
     : stageOf(r) === "graphics"
       ? r.step === "plan"
         ? L(`طرح گرافیک ${r.version}`, `Graphics plan ${r.version}`)
         : L(`گرافیک ${r.version}`, `Graphics ${r.version}`)
       : L(`زیرنویس ${r.version}`, `Subtitles ${r.version}`);
 const STAGE_STATUS = {
+  twin: { preparing: ["در حال آماده‌سازی", "Preparing"], deciding: ["در حال صداگذاری جمله‌ها", "Voicing the sentences"], rendering: ["HeyGen در حال ساخت توین", "HeyGen is drawing the twin"] },
   dub: { preparing: ["در حال آماده‌سازی", "Preparing"], deciding: ["در حال ترجمه و صداگذاری", "Translating and voicing"], rendering: ["در حال هماهنگی لب‌ها", "Lip sync"], verifying: ["در حال بررسی", "Checking"] },
   subtitles: { deciding: ["در حال نوشتن زیرنویس", "Writing subtitles"], rendering: ["در حال چسباندن زیرنویس", "Burning subtitles"], preparing: ["در حال گرفتن برش", "Getting the cut"] },
   graphics: { deciding: ["در حال خواندن کلمه‌ها", "Reading the words"], rendering: ["در حال ساخت گرافیک", "Rendering graphics"], preparing: ["در حال گرفتن برش", "Getting the cut"] },
@@ -102,6 +105,57 @@ function NamePerson({ run, speaker, onDone }) {
         {L("ذخیره در فهرست افراد", "Save to the people list")}
       </button>
       {err && <div className={s.error}>{err}</div>}
+    </div>
+  );
+}
+
+// A twin video (english-sugimotovisa cmd_twin): how it was voiced, the script it speaks, and, while it is
+// reviewed or approved, the script again in a box to change and make the video again from. A new version
+// is a new HeyGen render, so it is asked once more before it starts.
+function TwinDetails({ r, run, project, isLatest, reload }) {
+  const script = r.script || (r.sentences || []).map((x) => x.text).join(" ") || "";
+  const [text, setText] = useState(script);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const changed = text.trim() !== script.trim();
+  const can = isLatest && ["review", "approved"].includes(run.status);
+  const again = async () => {
+    if (!window.confirm(L("ویدیو با این متن از نو در HeyGen ساخته می‌شه (اعتبار مصرف می‌کنه). ادامه بدیم؟", "The video is made again in HeyGen from this text (it spends credits). Continue?"))) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await api(`/projects/${project.id}/twin`, { method: "POST", body: { script: text } });
+      await reload();
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className={s.card}>
+      <h2 className={s.h2}>{L("ویدیوی توین", "Twin video")}</h2>
+      <p className={s.muted}>
+        {r.imported
+          ? L("این ویدیو همون‌طور که HeyGen قبلاً ساخته بود آورده شده (صدای خود HeyGen). اگه از نو بسازیش، با صدای جمله‌به‌جملهٔ دوبله‌ها ساخته می‌شه.", "This video was brought in as HeyGen had made it (HeyGen's own voice). Made again, it is voiced sentence by sentence like the dubs.")
+          : L("صدا مثل دوبله‌ها ساخته شده: هر جمله جدا با صدای حامد، با مکث‌های ثابت؛ توین لب‌هاش رو با همین صدا هماهنگ کرده.", "Voiced like the dubs: each sentence on its own in Hamed's voice, with the fixed pauses; the twin lip-syncs to that track.")}
+        {r.voice && r.voice.speed ? " " + L(`سرعت ${r.voice.speed}.`, `Speed ${r.voice.speed}.`) : ""}
+      </p>
+      {can ? (
+        <>
+          <textarea className={s.textarea} dir="auto" rows={Math.min(14, Math.max(5, Math.ceil(text.length / 70)))} value={text} onChange={(e) => setText(e.target.value)} aria-label={L("متن ویدیو", "The video's script")} />
+          {err && <div className={s.error}>{err}</div>}
+          <div className={s.row} style={{ flexWrap: "wrap" }}>
+            <button className={s.btn} disabled={busy || text.trim().length < 40 || (!changed && !r.imported)} onClick={again}>
+              {busy ? L("در حال شروع…", "Starting…") : L(`ساخت دوباره با این متن (نسخهٔ ${run.version + 1})`, `Make it again from this text (version ${run.version + 1})`)}
+            </button>
+            {r.heygen && r.heygen.page && (
+              <a className={s.muted} href={r.heygen.page} target="_blank" rel="noreferrer">{L("باز کردن در HeyGen", "Open in HeyGen")} ↗</a>
+            )}
+          </div>
+        </>
+      ) : (
+        script && <p dir="auto" style={{ whiteSpace: "pre-wrap" }}>{script}</p>
+      )}
     </div>
   );
 }
@@ -207,8 +261,8 @@ function Steps({ runs, project }) {
   return (
     <ol className={s.steps}>
       {Object.entries(STAGE)
-        // a dub project has a dub where the others have a cut
-        .filter(([k]) => (project.start === "dub" ? k !== "cut" : k !== "dub"))
+        // a dub project has a dub where the others have a cut, a twin project its twin video
+        .filter(([k]) => !["cut", "dub", "twin"].includes(k) || k === (["dub", "twin"].includes(project.start) ? project.start : "cut"))
         .map(([k, label], i) => {
         const st = state(k);
         return (
@@ -880,6 +934,7 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload }
           <div style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
             {r.spelling && <Spelling sp={r.spelling} />}
             {stageOf(run) === "dub" && <DubDetails r={r} run={run} />}
+            {stageOf(run) === "twin" && <TwinDetails key={run.id} r={r} run={run} project={project} isLatest={isLatest} reload={reload} />}
             {(r.qa || r.lessons) && <Checks qa={r.qa} lessons={r.lessons} me={me} />}
             {r.judgement_calls && r.judgement_calls.length > 0 && (
               <Fold title={L("تصمیم‌هایی که باید بررسی بشن", "Judgement calls to check")} count={r.judgement_calls.length}>
@@ -929,7 +984,7 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload }
               </div>
             )}
 
-            {reviewing && !run.hand && (
+            {reviewing && !run.hand && stageOf(run) !== "twin" && (
               <div className={s.card}>
                 <h2 className={s.h2}>{L("اصلاحیه‌ها", "Corrections")}</h2>
                 <p className={s.muted}>
@@ -1082,6 +1137,13 @@ function Project({ id }) {
                   <Mic size={13} aria-hidden style={{ verticalAlign: "-2px" }} /> {L("فقط صدا", "voice only")}
                 </span>
               )
+            ) : p.start === "twin" ? (
+              // a twin video has no footage: it comes from a topic's script
+              p.topic_key ? (
+                <a className={s.kbBadge} href={"/?t=" + encodeURIComponent(p.topic_key)}>
+                  <Sparkles size={13} aria-hidden style={{ verticalAlign: "-2px" }} /> {L("موضوع در تاپیک انجین", "Its topic in the Topic Engine")} ↗
+                </a>
+              ) : null
             ) : (
               <a className={s.kbBadge} href={p.source_url} target="_blank" rel="noreferrer">
                 <Film size={13} aria-hidden style={{ verticalAlign: "-2px" }} /> {L("فیلم خام", "raw footage")} ↗
@@ -1160,7 +1222,7 @@ function ApprovedFiles({ p, files }) {
                     <FolderOpen size={13} aria-hidden /> {L("پوشه", "Folder")}
                   </a>
                 )}
-                <Link className={s.kbBadge} href={`/editing/new?from=${p.id}&run=${x.run_id}&tab=${x.stage === "cut" ? "subtitles" : "dub"}`}>
+                <Link className={s.kbBadge} href={`/editing/new?from=${p.id}&run=${x.run_id}&tab=${x.stage === "cut" ? "subtitles" : x.stage === "twin" ? "cut" : "dub"}`}>
                   <Copy size={13} aria-hidden /> {L("ادامه در پروژهٔ جدید", "Continue in a new project")}
                 </Link>
                 <ToCalendar p={p} file={x} cal={cal} onAdded={loadCal} />
