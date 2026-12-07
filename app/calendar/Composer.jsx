@@ -22,6 +22,12 @@ import ZonedTimeInput from "../ZonedTimeInput";
 import c from "./publishing.module.css";
 
 const cal = (path, opts) => apiAt("/api/calendar", path, opts);
+
+// A private Drive picture is shown through the app (read as the service account); Drive's own thumbnail behind it.
+function albumThumb(m) {
+  const id = (String(m.url).match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
+  return id ? `url(/api/calendar/drive-folder?file=${id}), url(https://drive.google.com/thumbnail?id=${id}&sz=w400)` : `url(${m.url})`;
+}
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (iso) => {
   if (!iso) return "";
@@ -60,6 +66,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
   const [when, setWhen] = useState(start ? "schedule" : "none");
   const [msg, setMsg] = useState({ kind: "", text: "" });
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
 
   useEffect(() => {
     if (!cardId) return;
@@ -140,6 +147,29 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
     }
     setBusy(false);
   };
+  // A Drive folder holding a ready carousel (pictures + a «caption» Doc) becomes the post's files and caption.
+  const readFolder = async (url) => {
+    setReading(true);
+    setMsg({ kind: "", text: "" });
+    try {
+      const r = await cal("/drive-folder", { method: "POST", body: { url } });
+      const items = r.items.map((x) => ({ kind: "image", url: x.url }));
+      const keepCaption = d.caption.trim() && r.caption && !window.confirm(L("کپشن فعلی با کپشن پوشه عوض بشه؟", "Replace the current caption with the folder's?"));
+      setD((x) => ({
+        ...x,
+        title: x.title || r.name,
+        caption: r.caption && !keepCaption ? r.caption : x.caption,
+        media: { kind: "image", url: items[0].url, ...(items.length > 1 ? { items } : {}) },
+        channels: { ...x.channels, instagram: { ...x.channels.instagram, format: "post" } },
+      }));
+      const left = r.left_out.length ? L(` · ${r.left_out.length} عکس بیشتر از ۱۰ تا جا نشد`, ` · ${r.left_out.length} more pictures did not fit in 10`) : "";
+      setMsg({ kind: "ok", text: L(`${items.length} عکس${r.caption ? " و کپشن" : ""} از پوشه اومد. ذخیره رو بزن.`, `${items.length} pictures${r.caption ? " and the caption" : ""} came from the folder. Press Save.`) + left });
+    } catch (e) {
+      setMsg({ kind: "bad", text: e.message });
+    }
+    setReading(false);
+  };
+
   const close = () => {
     if (dirty && (d.caption || on.length) && !window.confirm(L("بدون ذخیره بسته بشه؟", "Close without saving?"))) return;
     onClose();
@@ -289,7 +319,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                 <div className={c.mediaBox}>
                   <div style={{ display: "flex", gap: 6, overflowX: "auto", flex: "1 1 auto", minWidth: 0 }}>
                     {album.map((m, i) => (
-                      <div key={i} className={c.thumb} style={m.kind === "image" ? { backgroundImage: `url(${m.url})`, flex: "0 0 auto" } : { flex: "0 0 auto" }} title={L(`${i + 1} از ${album.length}`, `${i + 1} of ${album.length}`)}>
+                      <div key={i} className={c.thumb} style={m.kind === "image" ? { backgroundImage: albumThumb(m), backgroundSize: "cover", flex: "0 0 auto" } : { flex: "0 0 auto" }} title={L(`${i + 1} از ${album.length}`, `${i + 1} of ${album.length}`)}>
                         {m.kind === "video" ? <Play size={14} fill="currentColor" aria-hidden /> : ""}
                       </div>
                     ))}
@@ -320,6 +350,11 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                       <input id="cmp-murl" data-no-voice className={`${c.input} ${c.grow}`} placeholder={L("لینک Google Drive (هر کسی که لینک را دارد)", "Google Drive link (Anyone with the link)")} value={d.media.url || ""} disabled={locked} onChange={(e) => setD({ ...d, media: { ...d.media, url: e.target.value } })} />
                     )}
                   </div>
+                  {/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\//.test(d.media.url || "") && !locked && (
+                    <button className={c.btn} disabled={reading} onClick={() => readFolder(d.media.url)}>
+                      {reading ? L("در حال خواندن پوشه…", "Reading the folder…") : L("خواندن پوشه: عکس‌ها و کپشن", "Read the folder: pictures and caption")}
+                    </button>
+                  )}
                   {d.media.kind !== "none" && !locked && (
                     <DrivePicker kind={d.media.kind} onPick={(file) => setD((x) => ({ ...x, media: { kind: x.media.kind, url: file.url } }))} />
                   )}
