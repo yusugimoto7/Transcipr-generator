@@ -15,7 +15,7 @@ import { Textarea } from "../components/ui/input";
 import { Card } from "../components/ui/card";
 import VisaDesigner, { defaultManual } from "./VisaDesigner";
 import { L, uiDir, isFa } from "../lib/i18n";
-import { keepOnDevice, dropFromDevice, fromDevice, deviceCases, restoreToServer, ensureHeld } from "./visa-device";
+import { keepOnDevice, dropFromDevice, fromDevice, deviceCases, restoreToServer, ensureHeld, keepDraft, draftOnDevice, sendEdit, sendSavedEdit } from "./visa-device";
 
 const MAX = 10;
 const FA = "'Vazirmatn', sans-serif";
@@ -644,6 +644,9 @@ export default function VisaResults({ C, learn }) {
   const [error, setError] = useState("");
   const fileRef = useRef(null);
   const editTimer = useRef(null);
+  const unsent = useRef(null); // { c, saved } an edit waiting for its timer, sent at once if the page closes
+  const rescanned = useRef(new Set());
+  const draftReady = useRef(false);
 
   const load = () =>
     fetch("/api/visa-cases", { cache: "no-store" })
@@ -657,9 +660,13 @@ export default function VisaResults({ C, learn }) {
         return deviceCases().then((mine) => {
           for (const d of mine) if (cases.some((c) => c.id === d.id)) dropFromDevice(d.id);
           const lost = mine.filter((d) => !held.some((p) => p.id === d.id) && !cases.some((c) => c.id === d.id));
-          setSaved(cases);
-          setPending([...held, ...lost]);
-          for (const p of held.filter((p) => p.status === "ready" && !mine.some((d) => d.id === p.id)).slice(0, 3)) {
+          // the saved cases could not be read this time: the list keeps the ones it had
+          setSaved((prev) => (j.error && !cases.length ? prev : cases));
+          // A case sent but never read by the server (it restarted during the reading) is read again from
+          // this device's copy, under the same id.
+          setPending([...held, ...lost.map((d) => (d.status === "unread" ? { ...d, status: "reading", progress: "" } : d))]);
+          for (const d of lost.filter((d) => d.status === "unread")) rescan(d.id);
+          for (const p of held.filter((p) => p.status === "ready" && !mine.some((d) => d.id === p.id && d.status === "ready")).slice(0, 3)) {
             fetch("/api/visa-cases?id=" + encodeURIComponent(p.id), { cache: "no-store" })
               .then((r) => r.json())
               .then((j) => j.case && keepOnDevice(j.case))
@@ -667,13 +674,71 @@ export default function VisaResults({ C, learn }) {
           }
         });
       })
-      .catch(() => {});
+      // the server did not answer (a deploy, a restart): this device's own copies are shown meanwhile
+      .catch(() =>
+        deviceCases()
+          .then((mine) => setPending((prev) => (prev.length ? prev : mine.map((d) => (d.status === "unread" ? { ...d, status: "reading", progress: "" } : d)))))
+          .catch(() => {})
+      );
+  const startScan = async (id, pics, typed) => {
+    const res = await fetch("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "visa_scan", topic: { title_fa: `visa-results-${id}` }, images: pics.map(({ name, data }) => ({ name, data })), notes: typed, caseId: id }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.job) throw new Error(d.error || L("شروع نشد", "could not start"));
+  };
+  const rescan = async (id) => {
+    if (rescanned.current.has(id)) return;
+    rescanned.current.add(id);
+    const full = await fromDevice(id);
+    if (!full || !(full.images || []).length) return;
+    try {
+      await startScan(id, full.images, full.notes || "");
+      setTimeout(load, 1500);
+    } catch (e) {
+      rescanned.current.delete(id);
+    }
+  };
   // The list comes from the server, so a case started before the page was left or closed is here;
   // while one is being read it is checked every few seconds.
   const reading = pending.some((p) => p.status === "reading");
   useEffect(() => {
     load();
+    // the form as it was left: pictures and lines chosen but not sent yet
+    draftOnDevice().then((d) => {
+      if (d) {
+        setImages((prev) => (prev.length ? prev : Array.isArray(d.images) ? d.images : []));
+        setNotes((prev) => prev || String(d.notes || ""));
+      }
+      draftReady.current = true;
+    });
+    // An edit still waiting for its timer goes out now when the page is closed, refreshed or hidden.
+    const flush = () => {
+      const u = unsent.current;
+      if (!u) return;
+      unsent.current = null;
+      clearTimeout(editTimer.current);
+      if (u.saved) sendSavedEdit(u.c, { closing: true });
+      else {
+        sendEdit(u.c, { closing: true });
+        keepOnDevice(u.c);
+      }
+    };
+    const hidden = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   }, []);
+  useEffect(() => {
+    if (!draftReady.current) return;
+    const t = setTimeout(() => keepDraft(images, notes), 300);
+    return () => clearTimeout(t);
+  }, [images, notes]);
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === "visible" && load(), reading ? 3000 : 20000);
     return () => clearInterval(t);
@@ -686,25 +751,25 @@ export default function VisaResults({ C, learn }) {
     setImages((prev) => [...prev, ...shrunk].slice(0, MAX));
   };
 
-  // «ساخت خبر ویزا»: the server reads the pictures and keeps the case; the page only starts it.
+  // «ساخت خبر ویزا»: the server reads the pictures and keeps the case; the page only starts it. The case is
+  // copied to this device first, so a restart of the server while it reads does not lose it.
   const create = async () => {
     const pics = images;
     const typed = notes.trim();
     const id = newId();
+    const created = Date.now();
     setError("");
-    setPending((prev) => [{ id, created: Date.now(), status: "reading", progress: "", count: pics.length }, ...prev]);
+    setPending((prev) => [{ id, created, status: "reading", progress: "", count: pics.length }, ...prev]);
+    await keepOnDevice({ id, created, images: pics, notes: typed });
+    rescanned.current.add(id);
     setImages([]);
     setNotes("");
+    keepDraft([], "");
     try {
-      const res = await fetch("/api/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "visa_scan", topic: { title_fa: `visa-results-${id}` }, images: pics.map(({ name, data }) => ({ name, data })), notes: typed, caseId: id }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.job) throw new Error(d.error || L("شروع نشد", "could not start"));
+      await startScan(id, pics, typed);
       setTimeout(load, 1500);
     } catch (e) {
+      dropFromDevice(id);
       setPending((prev) => prev.filter((p) => p.id !== id));
       setImages(pics);
       setNotes(typed);
@@ -725,6 +790,12 @@ export default function VisaResults({ C, learn }) {
       // gone from the server: this device's copy puts it back
       if (!r.ok || !j.case) {
         const mine = await fromDevice(row.id);
+        // never read by the server: its pictures go to be read again, not to be opened half-made
+        if (mine && mine.status === "unread") {
+          rescanned.current.delete(row.id);
+          rescan(row.id);
+          throw new Error(L("عکس‌ها دوباره در حال خوانده شدن‌اند؛ چند لحظه دیگه بازش کن", "The pictures are being read again; open it in a moment"));
+        }
         if (mine) j = { case: await restoreToServer(mine) };
       }
       if (!j.case) throw new Error(j.error || L("باز نشد", "could not open"));
@@ -741,25 +812,44 @@ export default function VisaResults({ C, learn }) {
     }
   };
 
-  // Changes on a case still held by the server are kept there too (a moment after the last one),
-  // so closing the page keeps the checks and the text.
+  // Every change is kept a moment after it is made (Dec 7 2026: «save every time after each entry»): on a
+  // case still being worked on, on the server and on this device; on a case already saved for the team,
+  // its text and design in the saved record. Closing or refreshing the page sends what is still waiting.
   const update = (p) =>
     setCur((x) => {
       if (!x) return x;
       const next = { ...x, ...(typeof p === "function" ? p(x) : p) };
-      if (!next.saved && next.status !== "saved") {
+      const isSaved = !!(next.saved || next.status === "saved");
+      if (!isSaved) {
         clearTimeout(editTimer.current);
+        unsent.current = { c: next, saved: false };
         editTimer.current = setTimeout(() => {
-          fetch("/api/visa-cases", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: next.id, edit: { scans: next.scans, groups: next.groups, texts: next.texts, opts: next.opts, checked: !!next.checked } }),
-          }).catch(() => {});
+          unsent.current = null;
+          sendEdit(next);
           keepOnDevice(next);
-        }, 900);
+        }, 400);
+      } else if (x.saved && (next.texts !== x.texts || next.opts !== x.opts)) {
+        clearTimeout(editTimer.current);
+        unsent.current = { c: next, saved: true };
+        editTimer.current = setTimeout(() => {
+          unsent.current = null;
+          sendSavedEdit(next).then((ok) => !ok && setCur((y) => (y && y.id === next.id ? { ...y, error: L("تغییر متن ذخیره نشد؛ دوباره امتحان کن", "The text change was not saved; try again") } : y)));
+        }, 1200);
       }
       return next;
     });
+
+  // Leaving the case: what is still waiting is sent first, so the list read next has it.
+  const leave = async () => {
+    const u = unsent.current;
+    unsent.current = null;
+    clearTimeout(editTimer.current);
+    if (u && u.saved) await sendSavedEdit(u.c);
+    else if (u) {
+      sendEdit(u.c);
+      await keepOnDevice(u.c);
+    }
+  };
 
   if (cur) {
     return (
@@ -769,7 +859,8 @@ export default function VisaResults({ C, learn }) {
           C={C}
           learn={learn}
           update={update}
-          onBack={() => {
+          onBack={async () => {
+            await leave();
             setCur(null);
             load();
           }}

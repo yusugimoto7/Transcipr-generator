@@ -37,11 +37,25 @@ async function tx(mode, fn) {
 
 // only what the server needs to hold the case again, and only while it still has uncovered pictures
 const FIELDS = ["id", "created", "status", "notes", "images", "scans", "groups", "texts", "kinds", "opts", "checked", "title"];
+// A case is copied here from the moment it is sent (Dec 7 2026: «every time I add content into visa news,
+// when I refresh the topic is gone»: the copy was made only once the pictures were read, so a deploy or a
+// restart during the reading lost the case for good). A copy not read yet is "unread": the page sends its
+// pictures to be read again when the server no longer holds it.
 export async function keepOnDevice(c) {
-  // only a case that has been read: a copy of one still being read held no stories to put its pictures in
-  if (!c || !c.id || !(c.images || []).some((im) => im && im.data) || !Array.isArray(c.groups) || !c.groups.length) return;
+  if (!c || !c.id || String(c.id) === DRAFT || !(c.images || []).some((im) => im && im.data)) return;
+  const read = Array.isArray(c.groups) && c.groups.length > 0;
   const row = Object.fromEntries(FIELDS.filter((k) => c[k] !== undefined).map((k) => [k, c[k]]));
-  await tx("readwrite", (s) => s.put({ ...row, status: "ready", kept_at: Date.now() })).catch(() => {});
+  await tx("readwrite", (s) => s.put({ ...row, status: read ? "ready" : "unread", kept_at: Date.now() })).catch(() => {});
+}
+
+// Pictures and lines chosen but not sent yet, kept so a refresh does not empty the form.
+const DRAFT = "__draft";
+export async function keepDraft(images, notes) {
+  if (!(images || []).length && !String(notes || "").trim()) return tx("readwrite", (s) => s.delete(DRAFT)).catch(() => {});
+  await tx("readwrite", (s) => s.put({ id: DRAFT, images, notes, kept_at: Date.now() })).catch(() => {});
+}
+export async function draftOnDevice() {
+  return (await tx("readonly", (s) => s.get(DRAFT)).catch(() => null)) || null;
 }
 
 export async function dropFromDevice(id) {
@@ -57,7 +71,7 @@ export async function deviceCases() {
   const all = (await tx("readonly", (s) => s.getAll()).catch(() => [])) || [];
   const now = Date.now();
   for (const c of all) if (now - (c.kept_at || 0) > KEEP_MS) dropFromDevice(c.id);
-  return all.filter((c) => now - (c.kept_at || 0) <= KEEP_MS).map(({ images, scans, ...c }) => ({ ...c, count: (images || []).length, device: true }));
+  return all.filter((c) => c.id !== DRAFT && now - (c.kept_at || 0) <= KEEP_MS).map(({ images, scans, ...c }) => ({ ...c, count: (images || []).length, device: true }));
 }
 
 // The case put back on the server from this device, when the server no longer holds it.
@@ -69,6 +83,20 @@ export async function restoreToServer(c) {
 }
 
 // Before a step that needs the server's copy (a new reading, drawing the stories): put it back if it is gone.
+// Edits on a case being worked on, sent even while the page is being closed or refreshed.
+export function sendEdit(c, { closing = false } = {}) {
+  if (!c || !c.id) return;
+  const body = JSON.stringify({ id: c.id, edit: { scans: c.scans, groups: c.groups, texts: c.texts, opts: c.opts, checked: !!c.checked } });
+  fetch("/api/visa-cases", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: closing && body.length < 60000 }).catch(() => {});
+}
+
+// Text and design changed on a case already saved for the team: written to its saved record.
+export function sendSavedEdit(c, { closing = false } = {}) {
+  if (!c || !c.id) return;
+  const body = JSON.stringify({ id: c.id, savedEdit: { texts: c.texts, opts: c.opts } });
+  return fetch("/api/visa-cases", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: closing && body.length < 60000 }).then((r) => r.ok).catch(() => false);
+}
+
 export async function ensureHeld(c) {
   if (!c || !c.id || c.saved || !(c.images || []).some((im) => im && im.data)) return;
   const r = await fetch("/api/visa-cases?id=" + encodeURIComponent(c.id) + "&held=1", { cache: "no-store" }).catch(() => null);
