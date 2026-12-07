@@ -13,6 +13,7 @@ import { pickerNote } from "../../lib/tz";
 import { useEffect, useMemo, useState } from "react";
 import { apiAt } from "../editing/ui";
 import DrivePicker from "../DrivePicker";
+import AlbumEditor, { MAX_FILES } from "./AlbumEditor";
 import { NETWORKS, NET, effectiveCaption, thumbOf, statusName, netName, publishStateName } from "./channels";
 import { L, uiDir } from "../../lib/i18n";
 import { IG_ACCOUNTS, IG_ACCOUNT_NOTES, igPageOf } from "../../lib/calendar/igAccounts";
@@ -23,11 +24,6 @@ import c from "./publishing.module.css";
 
 const cal = (path, opts) => apiAt("/api/calendar", path, opts);
 
-// A private Drive picture is shown through the app (read as the service account); Drive's own thumbnail behind it.
-function albumThumb(m) {
-  const id = (String(m.url).match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
-  return id ? `url(/api/calendar/drive-folder?file=${id}), url(https://drive.google.com/thumbnail?id=${id}&sz=w400)` : `url(${m.url})`;
-}
 const pad = (n) => String(n).padStart(2, "0");
 const toLocal = (iso) => {
   if (!iso) return "";
@@ -67,6 +63,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
   const [msg, setMsg] = useState({ kind: "", text: "" });
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
+  const [addMore, setAddMore] = useState(false);
 
   useEffect(() => {
     if (!cardId) return;
@@ -148,13 +145,14 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
     setBusy(false);
   };
   // A Drive folder holding a ready carousel (pictures + a «caption» Doc) becomes the post's files and caption.
-  const readFolder = async (url) => {
+  const readFolder = async (url, append = false) => {
     setReading(true);
     setMsg({ kind: "", text: "" });
     try {
       const r = await cal("/drive-folder", { method: "POST", body: { url } });
-      const items = r.items.map((x) => ({ kind: "image", url: x.url }));
-      const keepCaption = d.caption.trim() && r.caption && !window.confirm(L("کپشن فعلی با کپشن پوشه عوض بشه؟", "Replace the current caption with the folder's?"));
+      const had = append ? (d.media.items && d.media.items.length ? d.media.items : d.media.url ? [{ kind: d.media.kind === "video" ? "video" : "image", url: d.media.url }] : []) : [];
+      const items = [...had, ...r.items.map((x) => ({ kind: "image", url: x.url }))].slice(0, MAX_FILES);
+      const keepCaption = (append && d.caption.trim()) || d.caption.trim() && r.caption && !window.confirm(L("کپشن فعلی با کپشن پوشه عوض بشه؟", "Replace the current caption with the folder's?"));
       setD((x) => ({
         ...x,
         title: x.title || r.name,
@@ -169,6 +167,13 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
     }
     setReading(false);
   };
+
+  // The album's new order or contents, kept in the card's own shape: first file mirrored in media.url.
+  const setItems = (items) =>
+    setD((x) => ({
+      ...x,
+      media: !items.length ? { kind: "none", url: "" } : { kind: items[0].kind, url: items[0].url, ...(items.length > 1 ? { items } : {}), ...(x.media.project_id ? { project_id: x.media.project_id } : {}) },
+    }));
 
   const close = () => {
     if (dirty && (d.caption || on.length) && !window.confirm(L("بدون ذخیره بسته بشه؟", "Close without saving?"))) return;
@@ -315,18 +320,16 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                   `· optional while it is an idea; a video is needed on ${on.filter((n) => n.key !== "linkedin" && n.key !== "x").map((n) => netName(n.key)).join(", ")} before it can go out`
                 )}</span>}
               </div>
-              {album.length > 1 ? (
-                <div className={c.mediaBox}>
-                  <div style={{ display: "flex", gap: 6, overflowX: "auto", flex: "1 1 auto", minWidth: 0 }}>
-                    {album.map((m, i) => (
-                      <div key={i} className={c.thumb} style={m.kind === "image" ? { backgroundImage: albumThumb(m), backgroundSize: "cover", flex: "0 0 auto" } : { flex: "0 0 auto" }} title={L(`${i + 1} از ${album.length}`, `${i + 1} of ${album.length}`)}>
-                        {m.kind === "video" ? <Play size={14} fill="currentColor" aria-hidden /> : ""}
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: "0 0 auto" }}>
-                    <span className={c.muted}>{L(`${album.length} فایل، با هم پست می‌شن`, `${album.length} files, posted together`)}</span>
-                    {!locked && <button className={c.btn} onClick={() => setD({ ...d, media: { kind: "none", url: "" } })}>{L("حذف فایل‌ها", "Remove the files")}</button>}
+              {album.length > 1 || addMore ? (
+                <div className={c.mediaBox} style={{ flexDirection: "column", alignItems: "stretch" }}>
+                  <AlbumEditor
+                    items={album.length ? album : d.media.url ? [{ kind: d.media.kind === "video" ? "video" : "image", url: d.media.url }] : []}
+                    onChange={locked ? undefined : setItems}
+                    onFolder={(u) => readFolder(u, true)}
+                  />
+                  <div className={c.row}>
+                    <span className={c.muted}>{L(`${Math.max(album.length, d.media.url ? 1 : 0)} فایل، با هم پست می‌شن · روی هر صفحه بزن تا بزرگ بشه، با فلش‌ها یا کشیدن ترتیب رو عوض کن`, `${Math.max(album.length, d.media.url ? 1 : 0)} files, posted together · tap a page to see it large; arrows or a drag change the order`)}</span>
+                    {!locked && <button className={c.btn} onClick={() => { setAddMore(false); setD({ ...d, media: { kind: "none", url: "" } }); }}>{L("حذف همهٔ فایل‌ها", "Remove all the files")}</button>}
                   </div>
                 </div>
               ) : (
@@ -357,6 +360,9 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                   )}
                   {d.media.kind !== "none" && !locked && (
                     <DrivePicker kind={d.media.kind} onPick={(file) => setD((x) => ({ ...x, media: { kind: x.media.kind, url: file.url } }))} />
+                  )}
+                  {d.media.url && !locked && !/\/folders\//.test(d.media.url) && (
+                    <button className={c.btn} onClick={() => setAddMore(true)}><Plus size={15} aria-hidden /> {L("افزودن فایل دیگه (کاروسل)", "Add another file (carousel)")}</button>
                   )}
                   {sources.videos.length > 0 && !locked && (
                     <select id="cmp-mpick" className={c.select} value="" onChange={(e) => {

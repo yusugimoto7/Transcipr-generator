@@ -16,6 +16,7 @@ import c from "./calendar.module.css";
 import p from "./publishing.module.css";
 import PostFiles from "./PostFiles";
 import Composer, { NetChip, StatusPill } from "./Composer";
+import AlbumEditor from "./AlbumEditor";
 import ListMenu, { LIST_COLORS } from "./ListMenu";
 import { WeekView, PostList, LIST_TABS, inTab, Tile, captionOf, ZoneBanner, LabelBars } from "./Publishing";
 import { whenAll, pickerNote, dateLocale } from "../../lib/tz";
@@ -1213,15 +1214,7 @@ function CardEditor({ boardId, cardId, board, users, me, onClose, onChanged, onC
                 ) : (
                   <p className="m-0 text-sm text-muted">{L("هنوز کپشنی نیست.", "No caption yet.")}</p>
                 )}
-                {card.media && card.media.items && card.media.items.length > 1 && (
-                  <div className="flex gap-1.5 overflow-x-auto">
-                    {card.media.items.map((m, i) => (
-                      <span key={i} className="grid h-[70px] w-14 flex-none place-items-center rounded-md bg-[#1d3038] bg-cover bg-center text-white" style={m.kind === "image" ? { backgroundImage: `url(${m.url})` } : undefined}>
-                        {m.kind === "video" ? <Play size={14} fill="currentColor" /> : null}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                {card.media && card.media.items && card.media.items.length > 1 && <AlbumEditor items={card.media.items} />}
                 <div>
                   <Button onClick={() => onCompose(boardId, cardId)}>
                     <Pencil /> {onNetworks(card).length ? L("ویرایش، زمان‌بندی یا انتشار پست", "Edit the post, schedule or publish") : L("نوشتن پست", "Write the post")}
