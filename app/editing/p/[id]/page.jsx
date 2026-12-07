@@ -438,6 +438,17 @@ function PlanView({ r }) {
           </li>
         ))}
       </ul>
+      {(r.pictures || []).length > 0 && (
+        <p className={s.muted} style={{ fontSize: 13 }}>
+          {L("عکس‌های این ویدیو (از روی حرف‌های خودت ساخته شدن، به‌جای اشیای ثابت قالب): ", "This video's pictures (drawn from what is said, in place of the template's stock objects): ")}
+          <bdi>{r.pictures.map((p) => p.subject).join(" · ")}</bdi>
+        </p>
+      )}
+      {(r.pictures_failed || []).length > 0 && (
+        <p className={s.muted} style={{ fontSize: 13 }}>
+          {L(`${r.pictures_failed.length} عکس ساخته نشد؛ اون صحنه‌ها با شیء خود قالب موندن.`, `${r.pictures_failed.length} picture(s) could not be drawn; those scenes kept the template's own object.`)}
+        </p>
+      )}
     </div>
   );
 }
