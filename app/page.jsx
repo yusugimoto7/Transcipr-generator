@@ -279,15 +279,36 @@ function wsPost(action, topic) {
 // key in the address; the card itself is handed over through this device's
 // storage, so a new idea that is not in the workspace yet still opens.
 const HANDOFF_KEY = "sugimoto_handoff_v1";
+// The open topic must survive a reload (Hamed, Dec 9 2026: while he edited a topic the page came back
+// on the list). The phone reloads the page on its own (low memory, a new version after a deploy), and
+// the copy in localStorage was often never written: the cached workspace fills its few megabytes, and
+// a write that does not fit is dropped without a word. So the topic also goes to sessionStorage, which
+// has its own room, and a full localStorage gives up the workspace cache first (it is read again).
 function handOff(topic) {
+  const key = topicKey(topic);
   try {
+    sessionStorage.setItem(HANDOFF_KEY + ":" + key, JSON.stringify(topic));
+  } catch (_) {}
+  const write = () => {
     const m = JSON.parse(localStorage.getItem(HANDOFF_KEY) || "{}");
-    m[topicKey(topic)] = { topic, at: Date.now() };
+    m[key] = { topic, at: Date.now() };
     const keep = Object.entries(m).sort((a, b) => b[1].at - a[1].at).slice(0, 30);
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(Object.fromEntries(keep)));
-  } catch (_) {}
+  };
+  try {
+    write();
+  } catch (_) {
+    try {
+      localStorage.removeItem(WS_KEY);
+      write();
+    } catch (_) {}
+  }
 }
 function handedOff(key) {
+  try {
+    const s = sessionStorage.getItem(HANDOFF_KEY + ":" + key);
+    if (s) return JSON.parse(s);
+  } catch (_) {}
   try {
     const m = JSON.parse(localStorage.getItem(HANDOFF_KEY) || "{}");
     return (m[key] && m[key].topic) || null;
@@ -983,6 +1004,7 @@ export default function App() {
   // Opened with ?t=<key> (a topic opened in a new tab): show that topic once
   // it is known. Back from it goes to the list, not out of the app.
   const pendingOpenRef = useRef(undefined);
+  const askedServerRef = useRef(false);
   useEffect(() => {
     if (pendingOpenRef.current === undefined) {
       pendingOpenRef.current = null;
@@ -1006,6 +1028,17 @@ export default function App() {
     if (t) {
       pendingOpenRef.current = null;
       openTopic(t, { push: false });
+    } else if (!askedServerRef.current) {
+      // Not on this device: a topic the team has opened is in the workspace, so ask for it there.
+      askedServerRef.current = true;
+      fetch("/api/workspace?key=" + encodeURIComponent(key), { cache: "no-store" })
+        .then((r) => r.json())
+        .then(({ entry }) => {
+          if (pendingOpenRef.current !== key || !entry || !entry.topic) return;
+          pendingOpenRef.current = null;
+          openTopic(entry.topic, { push: false });
+        })
+        .catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ws, topics]);
