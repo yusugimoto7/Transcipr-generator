@@ -107,6 +107,16 @@ unmarked. A page takes the first source whose key no earlier page used: the sour
 pages no other page shows, then another look at one that does. Only when nothing distinct exists does a
 page fall back to another page's shot. A single-page retake (`story_page`) counts the other pages' keys too.
 
+## No header or footer in a screenshot (Hamed, Dec 9 2026)
+
+«اسکرینشات‌ها به هیچ وجه فوتر و هدر متن رو نیاره که معلوم باشه سورس مطلب کجاست». A Lexbase story's
+screenshot showed the page's running header (ISSN, «LEXBASE Registered Trademark», copyright, volume and
+issue, page number). `pdfQuoteShot` (`lib/story/pdfshot.js`) now finds the running lines (`isRunning`:
+the publisher's marks near the top or bottom, or any short line in the page's top 9% / bottom 7%), keeps
+the crop between them and paints anything of them inside it white. The case line under the screenshot
+(citation, `caseRef`) stays: Hamed asked for it on Dec 1 2026. Stories drawn before this keep the header
+until they are made again.
+
 ## Rules that must not be broken
 - **Grounding:** every page returns a `quote` copied from the source text; the page is rejected unless `quoteInSource` finds it. A `ref` (case name) is shown only if the source text contains it. Never let a story state a fact the source does not.
 - **Screenshots are photographs of the original** (PDF page or web page), never an image model's drawing.
