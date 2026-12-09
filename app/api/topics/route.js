@@ -17,7 +17,7 @@ import { watchCards, watchReady, pollWatch } from "../../../lib/watch/pages";
 import { newsLaneCards, newsLaneReady, pollNewsLane } from "../../../lib/news-lane";
 import { mailLaneCards, mailLaneReady, pollMailLane } from "../../../lib/mail-lane";
 import { laneClockStatus } from "../../../lib/social/lane-clock";
-import { isReadableText } from "../../../lib/news";
+import { isReadableText, storyTokens, sameStory } from "../../../lib/news";
 import { loadSources } from "../../../lib/sources";
 import { getLexbaseItems, lexbaseEnabled } from "../../../lib/newsletter/lexbase";
 import { getLexbaseDeck } from "../../../lib/newsletter/lexbase-deck";
@@ -725,16 +725,24 @@ async function laneReady() {
   await Promise.all([socialReady(), watchReady(), newsLaneReady(), mailLaneReady()]);
 }
 
-// The lanes' cards in front of a deck, one card per story.
+// The lanes' cards in front of a deck, one card per story. The same story from several places
+// (Hamed, Dec 9 2026: «موضوعات تکراری رو نذار»: five accounts posting one draw or one intake
+// gave five cards, and only an identical Persian title was caught) is one card: the first one,
+// which is the official page's, else the earliest lane's, else the run's. Compared by the English
+// title's distinctive words with the news ingest's own rule (sameStory: at least 4 shared words).
 function withLane(topics) {
   const seen = new Set();
+  const kept = [];
   const out = [];
   for (const t of [...laneCards(), ...(topics || [])]) {
     const k = String(t.title_fa || t.title_en || "").trim().toLowerCase();
     if (k && seen.has(k)) continue;
     // cards written before the rule are taken off the deck too
     if (isOtherProvinceDraw(`${t.title_fa || ""} ${t.title_en || ""} ${t.source_title || ""}`)) continue;
+    const tk = storyTokens(t.title_en || "");
+    if (tk.size && kept.some((x) => sameStory(tk, x))) continue;
     if (k) seen.add(k);
+    if (tk.size) kept.push(tk);
     out.push(t);
   }
   return out;

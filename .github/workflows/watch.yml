@@ -1,4 +1,4 @@
-# Official pages reader: IRCC's notices and program delivery updates, every ten minutes.
+# Official pages reader: IRCC's notices and program delivery updates, every five minutes.
 #
 # The app watches the official update pages itself (lib/watch/pages.js), but canada.ca does not
 # answer the app's server on Render. GitHub's machines are answered, so this job reads those pages
@@ -6,17 +6,22 @@
 # publishes watch.json as the single force-pushed commit of the `watch-data` branch, which the app
 # reads. It writes no cards and runs no model. Needs no secrets and installs nothing.
 #
-# GitHub starts scheduled jobs late when it is busy (often 5 to 15 minutes); the app's status page
-# (/api/watch) says so when the file is more than an hour old.
+# GitHub ran the ten-minute schedule only two or three times a day (Dec 4-8 2026: 14 runs in five
+# days), so IRCC's notices reached the app hours late and nothing official was ever first-hand.
+# One run now reads every five minutes for about 50 minutes and then starts the next run itself
+# (a workflow_dispatch made with the job's own token is allowed to start a run). The schedule only
+# restarts the chain if it ever breaks; the concurrency group keeps one chain. The repository is
+# public, so these minutes cost nothing.
 name: watch
 
 on:
   schedule:
-    - cron: "4-59/10 * * * *" # off the keep-awake job's minutes
+    - cron: "4-59/10 * * * *" # off the keep-awake job's minutes; restarts the chain if it broke
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: watch
@@ -25,7 +30,7 @@ concurrency:
 jobs:
   read:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,26 +38,33 @@ jobs:
           # 22: runs lib/*.js as ES modules without a package.json "type" change
           node-version: 22
 
-      - name: Load the last read
+      - name: Read and publish every five minutes
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p watch-data
           if git fetch --depth=1 origin watch-data 2>/dev/null; then
             git show FETCH_HEAD:watch.json > watch-data/watch.json || rm -f watch-data/watch.json
           fi
+          end=$(( $(date +%s) + 50*60 ))
+          while :; do
+            started=$(date +%s)
+            node scripts/watch.mjs watch-data || echo "read failed, the last good read is kept"
+            if test -s watch-data/watch.json; then
+              rm -rf pub && mkdir pub && cp watch-data/watch.json pub/
+              (cd pub && git init -q -b watch-data && git config user.name "watch-bot" \
+                && git config user.email "watch-bot@users.noreply.github.com" && git add watch.json \
+                && git commit -q -m "watch $(date -u +%Y-%m-%dT%H:%MZ)" \
+                && git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" watch-data) || echo "publish failed"
+            fi
+            next=$(( started + 300 ))
+            [ "$next" -ge "$end" ] && break
+            sleep $(( next - $(date +%s) > 0 ? next - $(date +%s) : 0 ))
+          done
 
-      - name: Read the pages
-        run: node scripts/watch.mjs watch-data
-
-      - name: Publish
+      - name: Start the next run
         if: always()
         env:
-          TOKEN: ${{ github.token }}
-        run: |
-          cd watch-data
-          test -s watch.json || exit 0
-          git init -q -b watch-data
-          git config user.name "watch-bot"
-          git config user.email "watch-bot@users.noreply.github.com"
-          git add watch.json
-          git commit -q -m "watch $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q --force "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" watch-data
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run watch.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
