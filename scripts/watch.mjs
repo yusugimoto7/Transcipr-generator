@@ -83,6 +83,21 @@ for (const page of pages) {
   await sleep(800);
 }
 
+// IRCC's Express Entry rounds file, for the app's draw notifier when canada.ca refuses its server
+// (lib/alerts/draws.js; Dec 9 2026 a CEC round went untold for hours). The last good copy is kept.
+try {
+  const d = JSON.parse(await get(`https://www.canada.ca/content/dam/ircc/documents/json/ee_rounds_123_en.json?t=${Math.floor(now / 60000)}`));
+  const rounds = (d.rounds || []).slice(0, 5);
+  if (!rounds.length) throw new Error("no rounds");
+  out.ee_rounds = rounds;
+  out.ee_at = new Date().toISOString();
+  console.log(`express entry: newest round ${rounds[0].drawNumber} ${rounds[0].drawDateFull || ""}`);
+} catch (e) {
+  const before = (() => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return {}; } })();
+  if (before.ee_rounds) Object.assign(out, { ee_rounds: before.ee_rounds, ee_at: before.ee_at });
+  console.log(`express entry: FAILED ${String(e.message || e).slice(0, 120)}`);
+}
+
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));
 console.log(`${pages.length} pages, ${failed} failed, ${texts} linked pages fetched`);
