@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // team's service account, like the Video Editing files: its pictures become the post's files in order
 // (cover first, then by number) and the Doc its caption. Nothing is shared by link: the publisher
 // reads the same files as the service account when Instagram fetches them.
-const MAX = 10;
+const MAX = 20; // a carousel holds up to 20 files (MAX_MEDIA)
 const FOLDER = "application/vnd.google-apps.folder";
 const DOC = "application/vnd.google-apps.document";
 

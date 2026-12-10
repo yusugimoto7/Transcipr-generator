@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight, Play, Plus, Trash2, X } from "lucide-react";
 import { L } from "../../lib/i18n";
 import c from "./publishing.module.css";
 
-export const MAX_FILES = 10;
+export const MAX_FILES = 20; // the server's MAX_MEDIA in lib/calendar/model.js
 
 // A private Drive picture is shown through the app (read as the service account); Drive's own thumbnail behind it.
 export function albumThumb(m) {
