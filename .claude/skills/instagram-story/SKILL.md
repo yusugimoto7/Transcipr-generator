@@ -196,3 +196,11 @@ Nov 22 2026, memory: making a story restarted the server (512 MB) because OCR (a
 
 Nov 22 2026: **no call to action on a story, ever, unless Hamed asks for one** («CTA رو حذف کن برای همیشه از روی استوریها مگر اینکه بهت بگم»). A story made from the script drops every sentence that asks for a comment or a word, promises to send a link, or points to DM, the bio link or a consultation (`CTA_RE` in `lib/script-split.js`; it only looked for «کامنت» and «کلمهٔ «اداره» رو این پایین بنویسید، لینکش رو براتون می‌فرستیم» got through). A story written from the news is told the same in its prompt; only the editor's own note can ask for one.
 
+## Court screenshots from the decision itself (Hamed, Dec 10 2026)
+
+«در اسکرین شات هایی که برای کورت ها در لکسپیس بیاری باید بری این متن رو توی متن اصلی دادگاه فدرال پیدا کنی … از همان پاراگرافی که اونجا اومده یا پاراگراف هایی که اونجا اومده اسکرین شات بگیری و یه دونه بذاری در حد اینکه بیشتر از مثلا 10 تا 15 خط نشه.» A Naghavi (2026 FC 1370) story showed the end of that decision and the start of the next item (Yang Li, 2026 FC 1432) from the newsletter page.
+
+- A Lexbase court item's screenshot comes from the decision on the court's own site: `decisionUrl` (`lib/court-decision.js`, the same A2AJ / court lookup as the decision's opening) gives the page, `decisionQuoteShot` (`lib/story/decision-shot.js`) reads its frame page (`?iframe=true`, the decision text alone), finds the story's quote (paragraph numbers left out of matching, marks on whole words), highlights it and photographs only the paragraph(s) the quote stands in, at most 15 lines, cut between lines. Never CanLII (it refuses servers).
+- When the court's page does not carry the quote (the newsletter paraphrased, or the decision is not published yet), the newsletter's PDF is used, but only the quote's own paragraph, at most 15 lines (`pdfQuoteShot` with `paragraph: true`, `paragraphOf` in `lib/story/pdfshot.js`: rows joined while the gap is an ordinary line gap).
+- One screenshot per page, as before. `SHOT_VERSION` 5, so older shots are not reused.
+
