@@ -1,6 +1,6 @@
 import { Lfor } from "../../../../../../../../lib/i18n";
 import { guard, json } from "../../../../../../../../lib/editing/auth";
-import { approveCard, archiveCard, copyCard, approvalValid, getBoard, checkId, addEvent, requestReview, rejectCard } from "../../../../../../../../lib/calendar/model";
+import { approveCard, archiveCard, copyCard, approvalValid, getBoard, checkId, addEvent, requestReview, rejectCard, canPublish } from "../../../../../../../../lib/calendar/model";
 import { publishCard, resetChannel, platformPosting, dryRun, POSTING_OFF } from "../../../../../../../../lib/calendar/publisher";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ export async function POST(request, { params }) {
   if (g.res) return g.res;
   try {
     const body = await request.json().catch(() => ({}));
-    const admin = g.user.role === "admin";
+    const admin = canPublish(g.user);
     switch (body.action) {
       case "approve":
       case "unapprove":

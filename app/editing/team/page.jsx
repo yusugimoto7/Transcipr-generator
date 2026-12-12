@@ -70,6 +70,7 @@ function Team({ user }) {
                   <th>{L("نقش", "Role")}</th>
                   <th>{L("دسترسی به", "Can open")}</th>
                   <th>{L("تأیید نسخه‌ها", "May approve versions")}</th>
+                  <th>{L("انتشار پست بدون تأیید", "Posts without approval")}</th>
                   <th>{L("حساب", "Account")}</th>
                   <th>{L("رمز موقت جدید", "New temporary password")}</th>
                 </tr>
@@ -126,6 +127,19 @@ function Team({ user }) {
                           type="checkbox"
                           checked={!!u.may_approve_own}
                           onChange={(e) => patch(u.id, { may_approve_own: e.target.checked }, e.target.checked ? L(`${u.name} حالا می‌تونه نسخه‌های پروژه‌هایی که باهاش به اشتراک گذاشته شده رو تأیید کنه.`, `${u.name} may now approve versions of the projects shared with them.`) : L(`از این به بعد دوباره حامد نسخه‌ها رو برای ${u.name} تأیید می‌کنه.`, `Hamed approves versions for ${u.name} again.`))}
+                        />
+                      )}
+                    </td>
+                    <td>
+                      {u.role === "admin" ? (
+                        L("همیشه", "Always")
+                      ) : (
+                        <input
+                          id={"publish-" + u.id}
+                          type="checkbox"
+                          title={L("پست‌هاش تو تقویم محتوا بدون تأیید تو زمان‌بندی یا منتشر می‌شن", "Their posts in the content calendar are scheduled or published without your approval")}
+                          checked={!!u.may_publish}
+                          onChange={(e) => patch(u.id, { may_publish: e.target.checked }, e.target.checked ? L(`${u.name} حالا خودش پست‌ها رو تأیید و منتشر می‌کنه، بدون تأیید تو.`, `${u.name} now approves and publishes posts without your approval.`) : L(`از این به بعد پست‌های ${u.name} دوباره برای تأیید تو میان.`, `${u.name}'s posts come to you for approval again.`))}
                         />
                       )}
                     </td>

@@ -22,6 +22,7 @@ export async function PATCH(request, { params }) {
     const fields = {};
     if (typeof body.active === "boolean") fields.active = body.active;
     if (typeof body.may_approve_own === "boolean") fields.may_approve_own = body.may_approve_own;
+    if (typeof body.may_publish === "boolean") fields.may_publish = body.may_publish;
     if (body.access && typeof body.access === "object") fields.access = cleanAccess(body.access);
     if (Object.keys(fields).length) user = await update(`users/${id}.json`, (u) => ({ ...u, ...fields }), `app: user ${id}`);
     return json({ user: publicUser(user) });

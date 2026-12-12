@@ -53,6 +53,8 @@ export function NetChip({ k, state }) {
 
 export default function Composer({ boards, boardId, cardId, start, me, channels, sources, onClose, onSaved, onOpenCard, settings = {} }) {
   const admin = me.role === "admin";
+  // Hamed, and whoever he ticked «انتشار بدون تأیید» (Dec 12 2026), approve and publish their posts.
+  const publisher = admin || !!me.may_publish;
   const [bid, setBid] = useState(boardId || (boards[0] && boards[0].id) || "");
   const [id, setId] = useState(cardId || "");
   const [saved, setSaved] = useState(null);
@@ -420,7 +422,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                       </a>
                     )}
                     {(p.error || p.note) && <span>· {p.error || p.note}</span>}
-                    {admin && (["failed", "unknown", "missed"].includes(p.status) || (p.status === "publishing" && Date.now() - (p.at || 0) > 10 * 60 * 1000)) && (
+                    {publisher && (["failed", "unknown", "missed"].includes(p.status) || (p.status === "publishing" && Date.now() - (p.at || 0) > 10 * 60 * 1000)) && (
                       <button className={c.btn} disabled={busy} onClick={() => run(L("دوباره شروع شد؛ اگه ساعتش گذشته همین الان منتشر می‌شه، وگرنه سر ساعتش.", "Started again: if its time has passed it goes out now, else at its time."), [{ action: "retry", channel: k }])}>
                         {L("دوباره امتحان کن", "Try again")}
                       </button>
@@ -457,7 +459,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
             {L("ذخیرهٔ پیش‌نویس", "Save draft")}
           </button>
           <span className={c.grow} />
-          {!admin && !locked && (
+          {!publisher && !locked && (
             <button className={`${c.btn} ${c.primary}`} disabled={busy || !on.length} onClick={() => run(L("برای تأیید به حامد فرستاده شد.", "Sent to Hamed for approval."), [{ action: "request_review" }])}>
               {L("ارسال برای تأیید", "Send for approval")}
             </button>
@@ -467,7 +469,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
               {L("برگرداندن", "Send back")}
             </button>
           )}
-          {admin && !locked && (
+          {publisher && !locked && (
             <>
               <button className={`${c.btn} ${c.blue}`} disabled={busy || !on.length} onClick={() => run(when === "schedule" ? L("تأیید و زمان‌بندی شد.", "Approved and scheduled.") : L("تأیید شد. برای زمان‌بندی یک زمان بهش بده.", "Approved. Give it a time to schedule it."), [{ action: "approve" }])}>
                 {when === "schedule" ? L("تأیید و زمان‌بندی", "Approve & schedule") : L("تأیید", "Approve")}
@@ -479,7 +481,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
               )}
             </>
           )}
-          {admin && saved && saved.approved && !locked && !dirty && (
+          {publisher && saved && saved.approved && !locked && !dirty && (
             <button className={c.btn} disabled={busy} onClick={() => run(L("تأیید پس گرفته شد.", "Approval withdrawn."), [{ action: "unapprove" }])}>
               {L("پس گرفتن تأیید", "Withdraw approval")}
             </button>
