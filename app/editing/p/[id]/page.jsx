@@ -785,10 +785,20 @@ function SubtitleEditor({ project, run, editable, corrections, busy, act }) {
   );
 }
 
-function RunView({ run, project, isLatest, corrections, canApprove, me, reload }) {
+// The stages whose newest approved version can go back to editing (lib/editing/projects.js reopen).
+const REOPEN = ["cut", "dub", "subtitles", "graphics"];
+function reopenTarget(runs, run, latest) {
+  if (!run || run.status !== "approved" || run.step === "plan" || !REOPEN.includes(stageOf(run))) return false;
+  if (latest && ACTIVE.includes(latest.status)) return false;
+  const newest = runs.filter((r) => stageOf(r) === stageOf(run) && r.status === "approved" && r.step !== "plan").sort((a, b) => b.version - a.version || b.created_at - a.created_at)[0];
+  return !!newest && newest.id === run.id;
+}
+
+function RunView({ run, project, isLatest, corrections, canApprove, me, reload, reopenable, laterSteps }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [reopenAsk, setReopenAsk] = useState(false);
   const r = run.result || {};
   const act = async (name, fn) => {
     setBusy(name);
@@ -884,6 +894,31 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload }
               {L("باز کردن پوشه", "open the folder")}
             </a>
           </div>
+        )}
+        {reopenable && (
+          !reopenAsk ? (
+            <div>
+              <button className={s.btn} disabled={!!busy} onClick={() => setReopenAsk(true)}>
+                <Scissors size={16} aria-hidden style={{ verticalAlign: "-3px" }} /> {L("برگشت به ادیت", "Back to editing")}
+              </button>
+            </div>
+          ) : (
+            <div className={s.row}>
+              <span className={s.grow}>
+                {L("این نسخه دوباره برای ادیت باز بشه؟ تأییدش برداشته می‌شه و بعد می‌تونی اصلاحیه بنویسی یا با دست ویرایشش کنی؛ آخرش دوباره باید تأیید بشه. فایل تأییدشده در Drive سر جاش می‌مونه.", "Take this version back to editing? Its approval is removed, then you can write corrections or edit it by hand, and it is approved again at the end. The approved file stays in Drive.")}
+                {laterSteps ? " " + L("زیرنویس یا موشن‌گرافیکی که از روی این نسخه ساخته شده، بعد از تأیید دوباره از نو ساخته می‌شه.", "Subtitles or motion graphics made from this version are made again after it is approved again.") : ""}
+              </span>
+              <button className={`${s.btn} ${s.primary}`} disabled={!!busy} onClick={() => act("reopen", () => api(`/projects/${project.id}/reopen`, { method: "POST", body: { run_id: run.id } }).then(() => setReopenAsk(false)))}>
+                {L("بله، برگرد به ادیت", "Yes, back to editing")}
+              </button>
+              <button className={s.btn} onClick={() => setReopenAsk(false)}>
+                {L("انصراف", "Cancel")}
+              </button>
+            </div>
+          )
+        )}
+        {run.reopened && run.status === "review" && (
+          <p className={s.muted}>{L("این نسخه تأیید شده بود و برای ادیت دوباره باز شد.", "This version had been approved and was taken back to editing.")}</p>
         )}
       </div>
 
@@ -1189,7 +1224,8 @@ function Project({ id }) {
       )}
       {run.id === latest.id && <NextSteps project={p} stages={d.next_stages || []} reload={load} />}
       {error && <div className={s.error}>{error}</div>}
-      {run && <RunView key={run.id} run={run} project={p} isLatest={run.id === latest.id} corrections={run.id === latest.id ? d.corrections : []} canApprove={d.can_approve} me={d.me} reload={load} />}
+      {run && <RunView key={run.id} run={run} project={p} isLatest={run.id === latest.id} corrections={run.id === latest.id ? d.corrections : []} canApprove={d.can_approve} me={d.me} reload={load}
+        reopenable={reopenTarget(d.runs, run, latest)} laterSteps={d.runs.some((r) => ["subtitles", "graphics"].includes(stageOf(r)) && ["cut", "dub"].includes(stageOf(run)) && r.created_at > run.created_at)} />}
     </div>
   );
 }
