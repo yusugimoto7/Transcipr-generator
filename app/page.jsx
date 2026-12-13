@@ -1424,6 +1424,8 @@ export default function App() {
           onRefreshVideo={() => loadSaved(svKey, "video")}
           caps={caps}
           onJob={(kind, extra) => startJob(LANG_KINDS.includes(kind) ? kind + sfx : kind, scriptTopic, { topic: scriptTopic, ...extra })}
+          fillJob={svJobs.share_fill || null}
+          onOpenTopic={openTopic}
         />
       )}
       {view === "script" && scriptTopic && (
@@ -3495,6 +3497,52 @@ function ScriptBody({ text, tab }) {
 
 // The source the scripts were written from, untranslated: the newsletter item
 // or the article. For a newsletter item the whole issue can be opened too.
+// A post shared from the phone that nothing could be read from (Hamed, Dec 13 2026: the card is made
+// anyway): why, and a box for the video saved from the app. Its words are read on the server
+// (/api/custom-news/video) and the card is written from them (job share_fill), which opens the new card.
+function UnreadShare({ topic, job, onJob, onOpen }) {
+  const [state, setState] = useState(null); // null | { busy, name } | { error }
+  const fileRef = useRef(null);
+  const opened = useRef("");
+  const running = !!job && job.status === "running";
+  useEffect(() => {
+    if (job && job.status === "done" && job.result && job.result.topic && opened.current !== job.id) {
+      opened.current = job.id;
+      onOpen && onOpen(job.result.topic);
+    }
+  }, [job, onOpen]);
+  const send = async (f) => {
+    if (!f) return;
+    setState({ busy: true, name: f.name || "video" });
+    try {
+      const form = new FormData();
+      form.append("file", f, f.name || "video.mp4");
+      const res = await fetch("/api/custom-news/video", { method: "POST", body: form });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.text) throw new Error(d.error || "HTTP " + res.status);
+      setState(null);
+      onJob("share_fill", { videos: [{ name: d.name || f.name || "video", text: d.text }] });
+    } catch (e) {
+      setState({ error: String(e.message || e) });
+    }
+  };
+  return (
+    <div dir={uiDir()} style={{ marginBottom: 14, padding: 12, borderRadius: 12, border: `1px solid ${alpha(C.orange, 0.45)}`, background: alpha(C.orange, 0.07), fontSize: 13, lineHeight: 1.8 }}>
+      <div style={{ fontWeight: 800, marginBottom: 4 }}>{L("این پست خونده نشد", "This post could not be read")}</div>
+      <div style={{ color: C.text2 }}>{L("ویدیو رو از خود اپ (تیک‌تاک، اینستاگرام…) ذخیره کن و اینجا بذار؛ حرف‌هاش خونده می‌شه و کارت از روی همون نوشته می‌شه.", "Save the video from the app (TikTok, Instagram…) and add it here; what it says is read and the card is written from it.")}</div>
+      <div dir="auto" style={{ color: C.text3, fontSize: 12, marginTop: 4, wordBreak: "break-word" }}>{topic.unread}</div>
+      <input ref={fileRef} type="file" accept="video/*,audio/*" style={{ display: "none" }} onChange={(e) => send(e.target.files && e.target.files[0])} />
+      <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <button className="ui-btn" disabled={running || (state && state.busy)} onClick={() => fileRef.current && fileRef.current.click()} style={{ background: alpha(C.orange, 0.12), color: C.orangeDeep, border: `1px solid ${alpha(C.orange, 0.35)}`, borderRadius: 10, padding: "7px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FA_FONT }}>
+          {running ? L("⏳ در حال نوشتن کارت…", "⏳ Writing the card…") : state && state.busy ? L("⏳ در حال خوندن ویدیو…", "⏳ Reading the video…") : L("🎬 گذاشتن ویدیوی ذخیره‌شده", "🎬 Add the saved video")}
+        </button>
+        {state && state.error && <span style={{ color: "#b42318", fontSize: 12 }}>{state.error}</span>}
+        {job && job.status === "error" && <span style={{ color: "#b42318", fontSize: 12 }}>{job.error}</span>}
+      </div>
+    </div>
+  );
+}
+
 function OriginalText({ topic }) {
   const [state, setState] = useState({ loading: true });
   const [whole, setWhole] = useState(null); // null | { loading } | { text, title } | { error }
@@ -3902,7 +3950,7 @@ function ScriptNote({ topic, tab, script, job, onJob }) {
   );
 }
 
-function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scripts, initialArticle, loading, loadingText = "", error, tab, setTab, copied, onCopy, onBack, onWrite, enError = "", enJob, fixJobs = {}, draftJob, tgPost = null, tgJob = null, articleJob, publishJob, docJob, carousel, carouselJob, carouselReadJob = null, sendJob, story, storyJob, storySendJob, videoJob, videoImportJob = null, video, onRefreshVideo, caps = {}, onJob, lang = "fa", setLang = () => {} }) {
+function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scripts, initialArticle, loading, loadingText = "", error, tab, setTab, copied, onCopy, onBack, onWrite, enError = "", enJob, fixJobs = {}, draftJob, tgPost = null, tgJob = null, articleJob, publishJob, docJob, carousel, carouselJob, carouselReadJob = null, sendJob, story, storyJob, storySendJob, videoJob, videoImportJob = null, video, onRefreshVideo, caps = {}, onJob, lang = "fa", setLang = () => {}, fillJob = null, onOpenTopic = null }) {
   const f = fieldOf(topic);
   const hasScripts = !!(scripts.fa || scripts.en);
   const active = tab === "fa" ? scripts.fa : scripts.en;
@@ -4162,9 +4210,10 @@ function ScriptView({ topic, flag = null, onFlag = null, scriptJob = null, scrip
 
           {tab === "src" ? (
             <>
+              {topic.unread && <UnreadShare topic={topic} job={fillJob} onJob={onJob} onOpen={onOpenTopic} />}
               <OriginalText topic={topic} />
               {/* read first, then write (Hamed, Nov 11 2026): the scripts start only from here or ✓ */}
-              {!hasScripts && !loading && onWrite && (
+              {!hasScripts && !loading && onWrite && !topic.unread && (
                 <div style={{ marginTop: 16, display: "flex", justifyContent: "center" }}>
                   <button className="ui-btn ui-glow-orange" onClick={onWrite} style={{ background: C.orange, color: "#fff", border: "none", borderRadius: 12, padding: "12px 20px", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: FA_FONT }}>
                     ✍️ {L("نوشتن اسکریپت (فارسی و انگلیسی)", "Write the scripts (Persian and English)")}
