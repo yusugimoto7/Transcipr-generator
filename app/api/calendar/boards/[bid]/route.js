@@ -1,5 +1,5 @@
 import { guard, json, allUsers } from "../../../../../lib/editing/auth";
-import { getBoard, editBoard, removeBoard, approvalValid, contentHash, postStatus } from "../../../../../lib/calendar/model";
+import { getBoard, editBoard, removeBoard, approvalValid, contentHash, postStatus, canPublish } from "../../../../../lib/calendar/model";
 import { channelStatus, dryRun, autoPublish, platformPosting } from "../../../../../lib/calendar/publisher";
 
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ export async function GET(request, { params }) {
       users,
       channels: await channelStatus(),
       settings: { dry_run: dryRun(), autopublish: autoPublish(), platform_posting: platformPosting() || dryRun() },
-      me: { id: g.user.id, name: g.user.name, role: g.user.role },
+      me: { id: g.user.id, name: g.user.name, role: g.user.role, can_publish: canPublish(g.user) },
     });
   } catch (e) {
     return fail(e);

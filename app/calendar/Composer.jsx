@@ -53,8 +53,9 @@ export function NetChip({ k, state }) {
 
 export default function Composer({ boards, boardId, cardId, start, me, channels, sources, onClose, onSaved, onOpenCard, settings = {} }) {
   const admin = me.role === "admin";
-  // Hamed, and whoever he ticked «انتشار بدون تأیید» (Dec 12 2026), approve and publish their posts.
-  const publisher = admin || !!me.may_publish;
+  // Hamed, whoever he ticked «انتشار بدون تأیید» (Dec 12 2026) and every member with both the calendar and
+  // the Topic Engine (Dec 13 2026) approve and publish their posts: canPublish in lib/calendar/model.js.
+  const publisher = admin || !!me.can_publish;
   const [bid, setBid] = useState(boardId || (boards[0] && boards[0].id) || "");
   const [id, setId] = useState(cardId || "");
   const [saved, setSaved] = useState(null);
