@@ -1445,6 +1445,55 @@ function ArchivePanel({ board, onRestored, onClose }) {
   );
 }
 
+// A new access token for one Instagram page, pasted here instead of in Render (Dec 15 2026: Meta cut
+// @sugimoto.visa's session after a password change and every post to it failed). The server checks it
+// opens that very page before keeping it (/api/calendar/instagram-token).
+function IgTokenForm() {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState("alt");
+  const [token, setToken] = useState("");
+  const [state, setState] = useState(null); // null | { busy } | { ok } | { error }
+  const save = async () => {
+    setState({ busy: true });
+    try {
+      const d = await calApi("/instagram-token", { method: "POST", body: { page, token } });
+      setState({ ok: L(`وصل شد: @${d.username}. پست‌های ناموفق رو با «دوباره امتحان کن» بفرست.`, `Connected: @${d.username}. Send the failed posts again with «Try again».`) });
+      setToken("");
+    } catch (e) {
+      setState({ error: String(e.message || e) });
+    }
+  };
+  if (!open) {
+    return (
+      <div>
+        <button className={c.btn} onClick={() => setOpen(true)}>{L("گذاشتن توکن تازه برای یک پیج", "Paste a new token for a page")}</button>
+      </div>
+    );
+  }
+  return (
+    <div dir={uiDir()} style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+      <span className={c.muted}>
+        {L("وقتی اینستاگرام اتصال یک پیج رو قطع کرده (مثلاً بعد از عوض شدن رمز): در developers.facebook.com اپ رو باز کن ← Instagram ← API setup with Instagram login ← Generate access tokens، با همون پیج وارد شو، توکن رو کپی کن و اینجا بذار.",
+          "When Instagram has cut a page's connection (for example after a password change): open the app at developers.facebook.com → Instagram → API setup with Instagram login → Generate access tokens, sign in as that page, copy the token and paste it here.")}
+      </span>
+      <select className={c.select} value={page} onChange={(e) => setPage(e.target.value)}>
+        {Object.entries(IG_ACCOUNTS).map(([k, h]) => (
+          <option key={k} value={k}>{h} · {L(...IG_ACCOUNT_NOTES[k])}</option>
+        ))}
+      </select>
+      <textarea className={c.textarea} data-no-voice rows={3} dir="ltr" value={token} onChange={(e) => setToken(e.target.value)} placeholder={L("توکن دسترسی", "Access token")} style={{ fontFamily: "monospace", fontSize: 12 }} />
+      <div className={c.bar}>
+        <button className={`${c.btn} ${c.primary}`} disabled={!token.trim() || (state && state.busy)} onClick={save}>
+          {state && state.busy ? L("در حال بررسی…", "Checking…") : L("بررسی و ذخیره", "Check and save")}
+        </button>
+        <button className={`${c.btn} ${c.ghost}`} onClick={() => (setOpen(false), setState(null))}>{L("بستن", "Close")}</button>
+      </div>
+      {state && state.ok && <span className={c.ok} style={{ padding: "4px 8px", borderRadius: 6 }}>{state.ok}</span>}
+      {state && state.error && <span style={{ color: "#b42318" }}>{state.error}</span>}
+    </div>
+  );
+}
+
 function ChannelsPanel({ channels, settings, onClose }) {
   return (
     <div className={c.modalBg} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -1476,6 +1525,7 @@ function ChannelsPanel({ channels, settings, onClose }) {
                 )}
               </div>
               <span className={c.muted}>{s.detail}</span>
+              {k === "instagram" && <IgTokenForm />}
               {s.redirect && !s.connected && (
                 <span className={c.muted} style={{ wordBreak: "break-all" }} dir={uiDir()}>
                   {L(`نشانی بازگشت که باید دقیقاً همین‌طور در تنظیمات توسعه‌دهندهٔ ${name} ثبت بشه: `, `Return address to register in the ${name} developer settings, exactly: `)}<code dir="ltr" style={{ userSelect: "all", color: "var(--text)" }}>{s.redirect}</code>
