@@ -128,6 +128,17 @@ a parenthesis in small letters allowed, or a numbered capitalised name such as �
 whatever the stored text says, and leaves out the figure reader's added text when it looks for the item's
 end. `SHOT_VERSION` 6: a page edited or made again takes its shot again.
 
+## A web shot is never slivers (Dec 16 2026)
+
+A story of Manitoba's Business Investor Stream page came out with a 1290×245 strip: two pieces of
+40 px each, «Important Update» cut in half and the highlighted line cut through, so it read as blurry.
+Cause: the cuts of a web shot avoid lines of text by moving up over them, and the lines were collected
+from every text on the page, including a hidden menu off-screen at the side, so they stood at every
+height and each cut climbed until the piece hit its minimum. Now (`lib/story/webshot.js`) only visible
+text inside the shot's own columns counts, a piece's bottom never climbs past half the piece (it moves
+down past the line instead), and the headline piece holds the whole headline, up to 45% of the shot
+(`planWindow` in `lib/story/window.js`). `SHOT_VERSION` 7.
+
 ## Rules that must not be broken
 - **Grounding:** every page returns a `quote` copied from the source text; the page is rejected unless `quoteInSource` finds it. A `ref` (case name) is shown only if the source text contains it. Never let a story state a fact the source does not.
 - **Screenshots are photographs of the original** (PDF page or web page), never an image model's drawing.
