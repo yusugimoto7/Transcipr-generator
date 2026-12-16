@@ -117,6 +117,17 @@ the crop between them and paints anything of them inside it white. The case line
 (citation, `caseRef`) stays: Hamed asked for it on Dec 1 2026. Stories drawn before this keep the header
 until they are made again.
 
+## One item only, never the next section (Hamed, Dec 16 2026)
+
+«هر اسکرین شات باید فقط همون خبر رو مشمول بشه». A Lexbase story's shot of the IRCC HOCHI nail-technician
+item ended with «IMMIGRATION JURISPRUDENCE (during previous 30 days) FEDERAL COURT», the section's
+subtitle and half of the first court item. Cause: an item's stored text runs to where the NEXT ITEM starts
+(`withFullTexts`), so it also holds the section heading between them, and the crop trusted that end.
+`pdfQuoteShot` now stops at the first heading below the quote (`headingBelow`: a row mostly in capitals,
+a parenthesis in small letters allowed, or a numbered capitalised name such as «1. PAVEL BELENKIN»),
+whatever the stored text says, and leaves out the figure reader's added text when it looks for the item's
+end. `SHOT_VERSION` 6: a page edited or made again takes its shot again.
+
 ## Rules that must not be broken
 - **Grounding:** every page returns a `quote` copied from the source text; the page is rejected unless `quoteInSource` finds it. A `ref` (case name) is shown only if the source text contains it. Never let a story state a fact the source does not.
 - **Screenshots are photographs of the original** (PDF page or web page), never an image model's drawing.
