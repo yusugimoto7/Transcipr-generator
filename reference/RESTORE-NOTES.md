@@ -494,3 +494,26 @@ provinces' sites without making posts meaningfully faster.
 Found while doing this: the 2 Oct script (Alberta parser, Ontario table source)
 had never been deployed — `?only=AB` still showed the 404 URL. One redeploy
 ships all of it.
+
+## Manitoba off Instagram (2026-12-17)
+
+Asked for: Manitoba (MPNP) draws keep going to Telegram (and X/LinkedIn) but no
+longer to the Instagram story.
+
+- New IF node **Post to Instagram?** between *Get IG token* and *Create IG story
+  container*: `$('One per run').first().json.program` not equal to `MPNP`.
+  True → Instagram as before. False → **Skip Instagram (Manitoba)** (No-Op) →
+  *Wait for all channels* input 2, so the 4-input merge still fires.
+  (The SDK silently dropped a direct IF-false → merge.input(2) link because
+  input 2 already had a parent; the No-Op is what makes it stick.)
+- *Check for failures* reads *Publish IG story* through a guard
+  (`isExecuted` + try/catch); a skipped Instagram branch is not a failure.
+- *Render story to PNG* still runs for Manitoba, because LinkedIn uses the image.
+- Verified: draft vs expected = 0 node diffs, identical edge set; vs live only
+  *Check for failures* changed plus the two new nodes. Published version
+  1e45f5a7.
+
+Same day, "BC Skills didn't come through" turned out to be timing, not a fault:
+posted_draws has `bc::2026-12-17::4::273+` recorded 21:35:33Z and the Telegram
+channel shows the post at 21:35:34Z, 25 minutes after Manitoba #286 (21:10Z),
+because WelcomeBC updated its page later.
