@@ -1448,7 +1448,7 @@ function ArchivePanel({ board, onRestored, onClose }) {
 // A new access token for one Instagram page, pasted here instead of in Render (Dec 15 2026: Meta cut
 // @sugimoto.visa's session after a password change and every post to it failed). The server checks it
 // opens that very page before keeping it (/api/calendar/instagram-token).
-function IgTokenForm() {
+function IgTokenForm({ s = {} }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState("alt");
   const [token, setToken] = useState("");
@@ -1463,10 +1463,37 @@ function IgTokenForm() {
       setState({ error: String(e.message || e) });
     }
   };
+  // Sign in with Instagram (Dec 19 2026: Meta's token pop-up stayed blank in Safari).
+  const signIn = (
+    <div dir={uiDir()} style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+      {s.login ? (
+        <>
+          <span className={c.muted}>{L("ورود با اینستاگرام: پیج رو انتخاب کن، با همون پیج وارد شو، توکن خودش ذخیره می‌شه.", "Sign in with Instagram: pick the page, sign in as that page, and its token is saved by itself.")}</span>
+          <div className={c.bar}>
+            <select className={c.select} value={page} onChange={(e) => setPage(e.target.value)}>
+              {Object.entries(IG_ACCOUNTS).map(([k, h]) => (
+                <option key={k} value={k}>{h}</option>
+              ))}
+            </select>
+            <a className={`${c.btn} ${c.primary}`} href={`/api/calendar/connect/instagram?page=${page}`}>{L("ورود با اینستاگرام", "Sign in with Instagram")}</a>
+          </div>
+        </>
+      ) : (
+        <span className={c.muted}>{L("برای «ورود با اینستاگرام» (بدون پنجرهٔ متا): IG_APP_ID و IG_APP_SECRET رو در Render بذار. هر دو بالای صفحهٔ «API setup with Instagram login» در داشبورد اپ هستن.", "For «Sign in with Instagram» (no Meta pop-up): set IG_APP_ID and IG_APP_SECRET on Render. Both are at the top of «API setup with Instagram login» in the app's dashboard.")}</span>
+      )}
+      {s.login_redirect && (
+        <span className={c.muted} style={{ wordBreak: "break-all" }}>
+          {L("این نشانی باید در «Set up Instagram business login» ← OAuth redirect URIs ثبت باشه: ", "Register this address under «Set up Instagram business login» → OAuth redirect URIs: ")}
+          <code dir="ltr" style={{ userSelect: "all", color: "var(--text)" }}>{s.login_redirect}</code>
+        </span>
+      )}
+    </div>
+  );
   if (!open) {
     return (
       <div>
-        <button className={c.btn} onClick={() => setOpen(true)}>{L("گذاشتن توکن تازه برای یک پیج", "Paste a new token for a page")}</button>
+        {signIn}
+        <button className={c.btn} style={{ marginTop: 6 }} onClick={() => setOpen(true)}>{L("گذاشتن توکن تازه برای یک پیج", "Paste a new token for a page")}</button>
       </div>
     );
   }
@@ -1525,7 +1552,7 @@ function ChannelsPanel({ channels, settings, onClose }) {
                 )}
               </div>
               <span className={c.muted}>{s.detail}</span>
-              {k === "instagram" && <IgTokenForm />}
+              {k === "instagram" && <IgTokenForm s={s} />}
               {s.redirect && !s.connected && (
                 <span className={c.muted} style={{ wordBreak: "break-all" }} dir={uiDir()}>
                   {L(`نشانی بازگشت که باید دقیقاً همین‌طور در تنظیمات توسعه‌دهندهٔ ${name} ثبت بشه: `, `Return address to register in the ${name} developer settings, exactly: `)}<code dir="ltr" style={{ userSelect: "all", color: "var(--text)" }}>{s.redirect}</code>
