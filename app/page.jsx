@@ -2267,9 +2267,12 @@ function mergeLexCards(old = [], fresh = []) {
 }
 
 function LexbaseSection({ decisions, otherCourts = [], ...actions }) {
-  const [issueKey, setIssueKey] = useState("");
-  const [archive, setArchive] = useState({ issues: {}, known: [] });
-  const [data, setData] = useState(null);
+  // The issue chosen, its cards and the device's archive are kept while the app is open (Hamed, Dec 21
+  // 2026: back from a September topic, the list started again on the newest issue, at the top): the
+  // list is drawn whole at once, so the page can scroll back to the card that was opened.
+  const [issueKey, setIssueKey] = useKept("lexbase:issue", "");
+  const [archive, setArchive] = useKept("lexbase:archive", { issues: {}, known: [] });
+  const [data, setData] = useKept("lexbase:data", null);
   const [err, setErr] = useState("");
   const [group, setGroup] = useKept("lexbase:group", "policy");
   const [onlyFocus, setOnlyFocus] = useKept("lexbase:focus", false); // priority items only (Iran, study, Start-up Visa)
