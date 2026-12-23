@@ -62,6 +62,7 @@ export function mountEditor(host, opts) {
     <span class="title" id="he-title">${esc(opts.title || "")}</span>
     <span class="spacer"></span>
     <span class="save" id="he-save" role="status" aria-live="polite"></span>
+    ${(opts.subtitles || []).length ? `<button class="pill ghost" id="he-subs">${t("زیرنویس", "Subtitles")}</button>` : ""}
     <button class="pill ghost" id="he-list">${t("لیست برش", "Cut list")}</button>
     <button class="pill primary" id="he-done">${t("ساخت نسخه", "Make version")}</button>
   </header>
@@ -69,6 +70,7 @@ export function mountEditor(host, opts) {
     <video id="he-v" playsinline webkit-playsinline preload="auto"></video>
     <div id="he-frame"><i class="guide" id="he-gv"></i><i class="guide" id="he-gh"></i></div>
     <div id="he-empty">${t("در حال باز کردن پیش‌نمایش…", "Opening the preview…")}</div>
+    <button type="button" id="he-sub" hidden aria-label="${t("ویرایش این جملهٔ زیرنویس", "Edit this subtitle line")}"></button>
   </div>
   <div id="he-transport">
     <div class="tc" id="he-tc">00:00 <span>/ 00:00</span></div>
@@ -127,6 +129,67 @@ export function mountEditor(host, opts) {
     }
     return null;
   }
+  /* ---------- subtitles (Hamed, 23 Dec 2026: «هم ویدیو ادیت شده رو بتونم ادیت کنم، هم ساب تایتلی که زده شده رو
+     ببینم و ادیت کنم، همزمان»): the version's lines, placed on the footage (a, b in the editor's own seconds), shown
+     over the picture as it plays, and typed over here; the next version writes them exactly as typed ---------- */
+  const subLines = opts.subtitles || [];
+  let subEdits = {}; // line number -> the text typed
+  const subText = (l) => (subEdits[l.n] !== undefined ? subEdits[l.n] : l.text);
+  function subAt() {
+    const L = locate(tnow); if (!L) return null;
+    return subLines.find((l) => L.src >= l.a && L.src < l.b) || null;
+  }
+  function showSub() {
+    // on the version's own preview the subtitles are already in the picture: the list alone edits them there
+    const el = $("sub"); if (!el || !subLines.length || !ORIGINAL) return;
+    const l = subAt();
+    if (!l) { el.hidden = true; return; }
+    el.hidden = false; el.dataset.n = l.n; el.textContent = subText(l);
+    el.classList.toggle("edited", subEdits[l.n] !== undefined);
+    el.dir = opts.subDir || "auto";
+  }
+  function setSub(n, text) {
+    const l = subLines.find((x) => x.n === n); if (!l) return;
+    const clean = String(text || "").replace(/[\r\n]+/g, " ").replace(/[ \t]+/g, " ").trim();
+    if (!clean || clean === l.text.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim()) delete subEdits[n]; else subEdits[n] = clean;
+    showSub(); queueSave();
+  }
+  function editSub(n) {
+    pause();
+    const l = subLines.find((x) => x.n === n); if (!l) return;
+    const sh = $("sheet");
+    sh.innerHTML = `<div class="card" role="dialog" aria-label="${t("ویرایش زیرنویس", "Edit a subtitle line")}"><h2>${t(`جملهٔ ${n}`, `Line ${n}`)}</h2>`
+      + `<textarea id="he-subText" rows="3" dir="${opts.subDir || "auto"}" style="width:100%;font:inherit;font-size:17px;padding:10px;border-radius:10px">${esc(subText(l))}</textarea>`
+      + (subEdits[n] !== undefined ? `<p>${t("قبلاً: ", "Was: ")}<bdi>${esc(l.text)}</bdi></p>` : "")
+      + `<div class="row"><button class="pill ghost" id="he-subCancel">${t("انصراف", "Cancel")}</button>`
+      + (subEdits[n] !== undefined ? `<button class="pill ghost" id="he-subUndo">${t("برگردوندن متن اصلی", "Back to the original")}</button>` : "")
+      + `<button class="pill primary" id="he-subOk">${t("ذخیره", "Save")}</button></div></div>`;
+    sh.hidden = false;
+    const ta = $("subText"); ta.focus();
+    $("subCancel").onclick = () => { sh.hidden = true; };
+    const u = $("subUndo"); if (u) u.onclick = () => { setSub(n, l.text); sh.hidden = true; };
+    $("subOk").onclick = () => { setSub(n, ta.value); sh.hidden = true; };
+    sh.onclick = (e) => { if (e.target === sh) sh.hidden = true; };
+  }
+  function showSubs() {
+    pause();
+    const sh = $("sheet");
+    const kept = (l) => segs.some((s) => l.b > s.in && l.a < s.out);
+    sh.innerHTML = `<div class="card" role="dialog" aria-label="${t("زیرنویس", "Subtitles")}"><h2>${t("زیرنویس", "Subtitles")}</h2>`
+      + `<p>${t("هر جمله رو همین‌جا درست کن؛ نسخهٔ بعد دقیقاً همون‌طور که نوشتی میاد. جمله‌ای که تکه‌اش رو حذف کردی خاکستریه و توی نسخهٔ بعد نیست. روی خود زیرنویس روی ویدیو هم می‌شه زد.", "Fix any line right here; the next version shows it exactly as typed. A line whose piece you removed is grey and is not in the next version. You can also tap the subtitle on the video.")}</p>`
+      + `<ol class="he-subList">${subLines.map((l) => `<li class="${kept(l) ? "" : "gone"}${subEdits[l.n] !== undefined ? " edited" : ""}"><span class="t">${mmss(Math.max(0, l.a))}</span>`
+        + `<textarea data-n="${l.n}" rows="2" dir="${opts.subDir || "auto"}">${esc(subText(l))}</textarea></li>`).join("")}</ol>`
+      + `<div class="row"><button class="pill ghost" id="he-subsClose">${t("بستن", "Close")}</button><button class="pill primary" id="he-subsOk">${t("ذخیره", "Save")}</button></div></div>`;
+    sh.hidden = false;
+    $("subsClose").onclick = () => { sh.hidden = true; };
+    $("subsOk").onclick = () => { sh.querySelectorAll("textarea[data-n]").forEach((ta) => setSub(+ta.dataset.n, ta.value)); sh.hidden = true; };
+    sh.onclick = (e) => { if (e.target === sh) sh.hidden = true; };
+  }
+  if (subLines.length) {
+    $("sub").onclick = (e) => { e.stopPropagation(); editSub(+$("sub").dataset.n); };
+    $("subs").onclick = () => showSubs();
+  }
+
   // pictures stay out of the history (imgs): a snapshot per edit would copy every picture each time
   const snap = () => JSON.stringify({ segs, ovs });
   function commit(before) { if (before === snap()) return; past.push(before); if (past.length > 150) past.shift(); future = []; refreshUndo(); queueSave(); }
@@ -157,7 +220,7 @@ export function mountEditor(host, opts) {
       // each picture over the video goes up once; the edit names it by its key
       for (const o of ovs) if (!savedPaths[o.img] && imgs[o.img]) savedPaths[o.img] = await opts.onDraftImage(o.img, imgs[o.img]);
       const images = {}; for (const o of ovs) if (savedPaths[o.img]) images[o.img] = savedPaths[o.img];
-      await opts.onDraft({ basis: ORIGINAL ? "source" : "version", segs, ovs, images });
+      await opts.onDraft({ basis: ORIGINAL ? "source" : "version", segs, ovs, images, subs: subEdits });
       showSave(saveAgain ? "saving" : "saved");
     } catch (e) {
       showSave("error"); saveTimer = setTimeout(doSave, 8000);
@@ -174,6 +237,7 @@ export function mountEditor(host, opts) {
   }
   // the edit saved last time, over the automatic cut it started from
   async function openDraft(d) {
+    if (d.subs && typeof d.subs === "object") for (const [k, x] of Object.entries(d.subs)) if (subLines.some((l) => l.n === +k)) subEdits[+k] = String(x);
     const keep = (d.segs || []).map((x) => ({ id: nextId++, in: clamp(+x.in, 0, dur), out: clamp(+x.out, 0, dur), speed: clamp(+x.speed || 1, 0.1, 100), pitch: !!x.pitch })).filter((x) => x.out - x.in >= MIN / 2);
     if (!keep.length) return;
     segs = keep;
@@ -317,7 +381,7 @@ export function mountEditor(host, opts) {
   }
   function updateTC() {
     $("tc").innerHTML = `${mmss(tnow)} <span>/ ${mmss(total())}</span>`;
-    showOvs();
+    showOvs(); showSub();
     const sp = $("tools").querySelector('[data-a="split"]'); if (sp) sp.disabled = !canSplit();
   }
 
@@ -803,13 +867,15 @@ export function mountEditor(host, opts) {
 
   /* ---------- the cut list, and making the version from it ---------- */
   // what the edit is, without the editor's own ids: a reopened or reset edit equal to the cut is no change
-  const editKey = () => JSON.stringify({ s: segs.map(({ id, ...x }) => x), o: ovs.map(({ id, ...x }) => x) });
+  const editKey = () => JSON.stringify({ s: segs.map(({ id, ...x }) => x), o: ovs.map(({ id, ...x }) => x), t: subEdits });
   const changed = () => baseSnap !== null && editKey() !== baseSnap;
   function cutList() {
     return {
       ...(ORIGINAL ? { basis: "source" } : {}),
       pieces: segs.map((s) => ({ in: +s.in.toFixed(3), out: +s.out.toFixed(3), speed: s.speed, pitch: !!s.pitch })),
       overlays: ovs.map((o) => ({ image: imgs[o.img], name: o.name, start: +o.start.toFixed(3), end: +(o.start + o.len).toFixed(3), x: +o.x.toFixed(4), y: +o.y.toFixed(4), width: +o.w.toFixed(4) })),
+      // typed subtitle lines, timed in the original's seconds (src_s) so the next version places them itself
+      subtitles: subLines.filter((l) => subEdits[l.n] !== undefined && l.src_s !== null).map((l) => ({ before: l.text, text: subEdits[l.n], src_s: l.src_s })),
     };
   }
   function showList(making) {

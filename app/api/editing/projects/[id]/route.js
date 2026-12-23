@@ -1,7 +1,7 @@
 import { guard, json, publicUser, allUsers } from "../../../../../lib/editing/auth";
 import { accessOf } from "../../../../../lib/editing/access";
 import { get } from "../../../../../lib/editing/store";
-import { loadProject, runsOf, correctionsOf, canApprove, isAdmin, nextStages, accessOfProject, canShare, approvedFiles, removeProject, autoApprove } from "../../../../../lib/editing/projects";
+import { loadProject, runsOf, correctionsOf, canApprove, isAdmin, nextStages, accessOfProject, canShare, approvedFiles, removeProject, autoApprove, tracksOf } from "../../../../../lib/editing/projects";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,13 +21,19 @@ export async function GET(request, { params }) {
       runs = await runsOf(project.id);
     }
     const latest = runs.find((r) => r.id === project.latest_run_id) || runs[runs.length - 1] || null;
-    const corrections = latest ? await correctionsOf(latest.id) : [];
+    // each step's current version (subtitles and graphics go on side by side) and the corrections on it
+    const tracks = tracksOf(project, runs);
+    const reviewed = [...new Set(Object.values(tracks))].filter((id) => (runs.find((r) => r.id === id) || {}).status === "review");
+    const corrections_by_run = Object.fromEntries(await Promise.all(reviewed.map(async (id) => [id, await correctionsOf(id)])));
+    const corrections = latest ? corrections_by_run[latest.id] || [] : [];
     const strip = (r) => (isAdmin(g.user) ? r : { ...r, log_tail: undefined });
     return json({
       project,
       owner: owner ? { id: owner.id, name: owner.name } : null,
       runs: runs.map(strip),
       corrections,
+      corrections_by_run,
+      tracks,
       can_approve: canApprove(g.user, project, owner && publicUser(owner)),
       next_stages: nextStages(runs, project),
       approved: approvedFiles(runs),

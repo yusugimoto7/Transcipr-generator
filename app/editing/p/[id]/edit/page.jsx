@@ -16,6 +16,17 @@ import { mountEditor } from "./editor";
 // for it, the version itself can still be edited the old way.
 const POLL_MS = 15000;
 
+// A second of the version -> the original's second, through the version's cut map (its pieces, in order)
+function toSource(pieces, t) {
+  let acc = 0;
+  for (const p of pieces) {
+    const d = (p.out - p.in) / (p.speed || 1);
+    if (t <= acc + d + 1e-6) return p.in + Math.max(0, t - acc) * (p.speed || 1);
+    acc += d;
+  }
+  return pieces.length ? pieces[pieces.length - 1].out : t;
+}
+
 export default function Page({ params }) {
   const host = useRef(null);
   const [state, setState] = useState({ phase: "loading" });
@@ -26,7 +37,16 @@ export default function Page({ params }) {
     if (ctx.current.destroy) return;
     setState({ phase: "ready" });
     const source = mode === "source";
+    // the version's subtitle lines when its cut came with them: shown over the footage and typed over in the editor
+    const pieces = (base && base.pieces) || [];
+    const subtitles = (ctx.current.lines || []).map((l) => {
+      const src = pieces.length ? [toSource(pieces, l.start), toSource(pieces, l.end)] : null;
+      const [a, b] = source ? src || [l.start, l.end] : [l.start, l.end];
+      return { n: l.n, text: String(l.text || "").replace(/\u00a0/g, " "), a, b: Math.max(b, a + 0.2), src_s: src ? Math.round(src[0] * 100) / 100 : null };
+    });
     ctx.current.destroy = mountEditor(host.current, {
+      subtitles: source || pieces.length ? subtitles : [],
+      subDir: (run.result && run.result.language) === "en" ? "ltr" : "rtl",
       src: `/api/editing/projects/${params.id}/media?run=${source ? "source" : run.id}`,
       strip: `/api/editing/projects/${params.id}/filmstrip?run=${source ? "source" : run.id}`,
       basis: source ? "source" : undefined,
@@ -72,13 +92,15 @@ export default function Page({ params }) {
     api(`/projects/${params.id}`)
       .then((d) => {
         if (gone) return;
-        const run = d.runs.find((r) => r.id === d.project.latest_run_id);
+        // the cut's current version: subtitles or graphics may be the version changed last
+        const run = d.runs.find((r) => r.id === ((d.tracks || {}).base || d.project.latest_run_id));
         const ok = run && (run.stage || "cut") === "cut" && run.status === "review" && run.result && run.result.preview;
         if (!ok) return setState({ phase: "closed" });
         ctx.current = { d, run };
-        return api(`/projects/${params.id}/draft?run=${run.id}`)
-          .then((r) => { ctx.current.draft = r.draft; })
-          .catch(() => {})
+        const lines = run.result && run.result.with_subtitles
+          ? api(`/projects/${params.id}/subtitles?run=${run.id}`).then((r) => { ctx.current.lines = r.lines || []; }).catch(() => {})
+          : Promise.resolve();
+        return Promise.all([lines, api(`/projects/${params.id}/draft?run=${run.id}`).then((r) => { ctx.current.draft = r.draft; }).catch(() => {})])
           .then(check);
       })
       .catch((e) => !gone && setState({ phase: "error", error: e.message }));

@@ -32,7 +32,7 @@ export default function VoiceCorrections({ project, run, disabled, onAdded }) {
     try {
       const blob = await rec.start();
       setStage("reading");
-      const d = await sendAudio(`/api/editing/projects/${project.id}/corrections/voice`, blob);
+      const d = await sendAudio(`/api/editing/projects/${project.id}/corrections/voice?run=${run.id}`, blob);
       setFound({ text: d.text, corrections: d.corrections || [], unclear: (d.unclear || []).map((u) => ({ out: "", note: u })) });
     } catch (e) {
       setError(e.message);

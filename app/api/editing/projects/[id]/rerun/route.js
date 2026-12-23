@@ -10,7 +10,9 @@ export async function POST(request, { params }) {
   if (g.res) return g.res;
   try {
     const project = await loadProject(g.user, params.id);
-    return json({ run: await rerun(g.user, project) });
+    const body = await request.json().catch(() => ({}));
+    // run_id: the version shown, whose step gets the next version (subtitles and graphics go on side by side)
+    return json({ run: await rerun(g.user, project, body.run_id ? String(body.run_id) : undefined) });
   } catch (e) {
     return json({ error: String(e.message || e) }, e.status || 500);
   }

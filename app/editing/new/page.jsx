@@ -98,6 +98,8 @@ function NewProject() {
   // «دوبله» on a card brings its title, kind, the language to dub into and, with no approved file, its video link
   const [f, setF] = useState({ title: q.get("title") || "", source_url: q.get("src") || "", kind: ["reel", "youtube", "course"].includes(q.get("kind")) ? q.get("kind") : "reel", language: "fa", topic: "" });
   const [sub, setSub] = useState(EMPTY_SUB);
+  // the cut and its subtitles in one review (Hamed, Dec 23 2026: «همش با هم انجام بشه»), on unless unticked
+  const [cutSubs, setCutSubs] = useState(true);
   const [gfx, setGfx] = useState({ amount: "normal", template: "canvas", brief: "", with_subtitles: false });
   // Motion graphics on a voice alone (mode "voice"): a recording or file kept on editing-data, or a Drive link
   const [voice, setVoice] = useState(null);
@@ -155,7 +157,7 @@ function NewProject() {
       return;
     }
     const graphics = { ...gfx, voice_only: voiceOnly, with_subtitles: voiceOnly ? false : gfx.with_subtitles };
-    const body = { ...fields, ...(mode === "project" ? { from, source_url: "" } : {}), ...(voiceOnly && voice ? { voice_file: voice.path, source_url: "" } : {}), start: tab, ...(tab === "cut" ? {} : { settings: { subtitles, graphics, dub: { to: dubTo, mode: dubMode, brief: dubBrief, ...(dubMode === "cast" ? { speakers: cast } : {}) } } }) };
+    const body = { ...fields, ...(mode === "project" ? { from, source_url: "" } : {}), ...(voiceOnly && voice ? { voice_file: voice.path, source_url: "" } : {}), start: tab, ...(tab === "cut" ? { with_subtitles: cutSubs, ...(cutSubs ? { settings: { subtitles: sub } } : {}) } : { settings: { subtitles, graphics, dub: { to: dubTo, mode: dubMode, brief: dubBrief, ...(dubMode === "cast" ? { speakers: cast } : {}) } } }) };
     try {
       const { project } = await api("/projects", { method: "POST", body });
       router.push(`/editing/p/${project.id}`);
@@ -293,6 +295,21 @@ function NewProject() {
         </label>
         )}
       </div>
+
+      {tab === "cut" && (
+        <div className={s.card} style={{ gap: 10 }}>
+          <label className={s.row} style={{ alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={cutSubs} onChange={(e) => setCutSubs(e.target.checked)} />
+            <span>{L("برش و زیرنویس با هم (یک بار بازبینی برای هر دو)", "Cut and subtitles together (one review for both)")}</span>
+          </label>
+          <small className={s.muted}>
+            {cutSubs
+              ? L("پیش‌نمایش برش با زیرنویس میاد؛ هم برش رو اصلاح می‌کنی هم جمله‌های زیرنویس رو، توی یه بازبینی. با تأیید، فایل برش و فایل زیرنویس‌دار هر دو با کیفیت کامل می‌رن توی Drive و موشن‌گرافیک هم می‌تونه کنارش شروع بشه.", "The cut's preview comes with its subtitles; you correct the cut and the subtitle lines in one review. On approval both the cut and the subtitled file go to Drive at full quality, and motion graphics can start beside it.")
+              : L("اول برش میاد؛ زیرنویس بعد از تأیید برش، به‌عنوان مرحلهٔ جدا.", "The cut comes first; subtitles are their own step once the cut is approved.")}
+          </small>
+          {cutSubs && subtitleFields}
+        </div>
+      )}
 
       {tab === "dub" && (
         <div className={s.card} style={{ gap: 10 }}>

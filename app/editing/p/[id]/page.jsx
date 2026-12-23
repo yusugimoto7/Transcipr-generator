@@ -4,7 +4,7 @@ import { CalendarCheck, CalendarPlus, Check, ChevronDown, Clapperboard, Copy, La
 import { Button } from "../../../../components/ui/button";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { api, s, Shell, Pill, Mixed, fmt, when, ACTIVE, Avatar, DriveVideo, dubHref } from "../../ui";
+import { api, s, Shell, Pill, Mixed, fmt, when, ACTIVE, Avatar, DriveVideo, dubHref, statusName } from "../../ui";
 import VoiceCorrections from "./VoiceCorrections";
 import SubtitleStyle, { EMPTY_SUB } from "../../SubtitleStyle";
 import GraphicsTemplates from "../../GraphicsTemplates";
@@ -251,24 +251,27 @@ function DubDetails({ r, run }) {
   );
 }
 
-function Steps({ runs, project }) {
-  const state = (st) => {
-    const rs = runs.filter((r) => stageOf(r) === st);
-    // an approved graphics plan is not the end of its stage: the render still has to be approved
-    if (rs.some((r) => r.status === "approved" && r.delivery)) return "done";
-    return rs.length ? "on" : "off";
-  };
+// The steps are tracks (Hamed, Dec 23 2026: «یه ورژن اد ساب تایتل داشته باشم، یه ورژن موشن گرافیک … جفت اینا با هم
+// موازی جلو بره»): the cut (or dub, or twin video), subtitles and motion graphics each have their own current
+// version, and subtitles and motion graphics go on side by side from the approved cut. A tap opens that track.
+const trackOf = (r) => ({ subtitles: "subtitles", graphics: "graphics" }[stageOf(r)] || "base");
+function Steps({ runs, project, tracks, track, pick }) {
+  const base = ["dub", "twin"].includes(project.start) ? project.start : "cut";
+  const items = [["base", STAGE[base]], ["subtitles", STAGE.subtitles], ["graphics", STAGE.graphics]]
+    // a project that started at a later step never had the ones before it
+    .filter(([k]) => !(project.start === "subtitles" && k === "base") && !(project.start === "graphics" && k !== "graphics"));
   return (
     <ol className={s.steps}>
-      {Object.entries(STAGE)
-        // a dub project has a dub where the others have a cut, a twin project its twin video
-        .filter(([k]) => !["cut", "dub", "twin"].includes(k) || k === (["dub", "twin"].includes(project.start) ? project.start : "cut"))
-        .map(([k, label], i) => {
-        const st = state(k);
+      {items.map(([k, label], i) => {
+        const r = runs.find((x) => x.id === tracks[k]);
+        const st = !r ? "off" : r.status === "approved" && r.delivery ? "done" : "on";
         return (
-          <li key={k} className={st === "done" ? s.stepDone : st === "on" ? s.stepOn : ""}>
-            <span className={s.stepDot}>{st === "done" ? <Check size={13} /> : i + 1}</span>
-            {L(label)}
+          <li key={k} className={`${st === "done" ? s.stepDone : st === "on" ? s.stepOn : ""} ${k === track ? s.stepSel : ""}`}>
+            <button type="button" className={s.stepBtn} disabled={!r} onClick={() => r && pick(r.id)} aria-current={k === track ? "step" : undefined}>
+              <span className={s.stepDot}>{st === "done" ? <Check size={13} /> : i + 1}</span>
+              {L(label)}
+              {r && <span className={s.stepSub}>{L(`نسخهٔ ${r.version} · `, `v${r.version} · `)}{statusLabel(r) || statusName(r.status)}</span>}
+            </button>
           </li>
         );
       })}
@@ -276,18 +279,19 @@ function Steps({ runs, project }) {
   );
 }
 
-// One tap back to an earlier step (Hamed, Dec 23 2026: «وقتی می‌رن موشن گرافیک دیگه نمی‌تونی برگردی عقب»): the
-// approved versions before the current one, newest first; picking one opens it, where «Continue from this
-// version» and «Back to editing» are.
-function GoBack({ runs, latest, current, pick }) {
-  if (!latest || ACTIVE.includes(latest.status)) return null;
+// One tap back to an earlier version of the step on screen (Hamed, Dec 23 2026: «وقتی می‌رن موشن گرافیک دیگه
+// نمی‌تونی برگردی عقب»): its approved versions before the current one, newest first; picking one opens it, where
+// «Continue from this version» and «Back to editing» are. For the subtitles or graphics track, the cut's too.
+function GoBack({ runs, tracks, track, current, pick }) {
+  const cur = runs.find((r) => r.id === tracks[track]);
+  if (!cur || ACTIVE.includes(cur.status)) return null;
   const earlier = runs
-    .filter((r) => r.id !== latest.id && r.status === "approved" && r.delivery && CONTINUE.includes(stageOf(r)))
+    .filter((r) => !Object.values(tracks).includes(r.id) && r.status === "approved" && r.delivery && CONTINUE.includes(stageOf(r)) && (trackOf(r) === track || trackOf(r) === "base"))
     .sort((a, b) => (b.approval?.at || b.updated_at || 0) - (a.approval?.at || a.updated_at || 0));
   if (!earlier.length) return null;
   return (
     <div className={s.row} style={{ alignItems: "center" }}>
-      <span className={s.muted}>{L("برگشت به یک مرحله یا نسخهٔ قبل:", "Back to an earlier step or version:")}</span>
+      <span className={s.muted}>{L("برگشت به یک نسخهٔ قبل:", "Back to an earlier version:")}</span>
       {earlier.map((r) => (
         <button key={r.id} className={`${s.btn} ${r.id === current.id ? s.primary : ""}`} onClick={() => pick(r.id)}>
           {stageOf(r) === "cut" ? L(`برش · نسخهٔ ${r.version}`, `Cut · version ${r.version}`) : runName(r)}
@@ -372,7 +376,7 @@ function NextSteps({ project, stages, reload }) {
   return (
     <div className={s.card}>
       <h2 className={s.h2}>{L("مرحلهٔ بعد", "Next step")}</h2>
-      <p className={s.muted}>{L("ویدیوی تأییدشده آماده است. زیرنویس، موشن‌گرافیک یا هر دو رو اضافه کن (اول زیرنویس، تا گرافیک‌ها نگهش دارن).", "The approved video is ready. Add subtitles, motion graphics, or both (subtitles first, so the graphics keep them).")}</p>
+      <p className={s.muted}>{L("ویدیوی تأییدشده آماده است. زیرنویس و موشن‌گرافیک هر کدوم جدا و هم‌زمان از روی همین فایل ساخته می‌شن؛ هر کدوم نسخه، اصلاحیه و تأیید خودش رو داره. موشن‌گرافیک زیرنویس خودش رو فقط جاهایی که خودت توی تصویری می‌کشه، نه روی صحنه‌های تمام‌صفحه.", "The approved video is ready. Subtitles and motion graphics are made separately and at the same time from this file, each with its own versions, corrections and approval. Motion graphics draws its own subtitles only where you are on screen, not over full-screen graphics.")}</p>
       <div className={s.row}>
         {stages.includes("subtitles") && (
           <Button type="button" disabled={!!busy} onClick={() => go("subtitles")}>
@@ -380,8 +384,8 @@ function NextSteps({ project, stages, reload }) {
           </Button>
         )}
         {stages.includes("graphics") && (
-          <Button type="button" variant={stages.includes("subtitles") ? "outline" : "default"} disabled={!!busy} onClick={() => go("graphics")}>
-            <Sparkles /> {busy === "graphics" ? L("در حال شروع…", "Starting…") : stages.includes("subtitles") ? L("موشن‌گرافیک بدون زیرنویس", "Motion graphics without subtitles") : L("افزودن موشن‌گرافیک", "Add motion graphics")}
+          <Button type="button" disabled={!!busy} onClick={() => go("graphics")}>
+            <Sparkles /> {busy === "graphics" ? L("در حال شروع…", "Starting…") : L("افزودن موشن‌گرافیک", "Add motion graphics")}
           </Button>
         )}
       </div>
@@ -841,6 +845,8 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
     setBusy("");
   };
   const reviewing = isLatest && run.status === "review";
+  // a subtitles version, or a cut made with its subtitles (one review for both)
+  const hasLines = stageOf(run) === "subtitles" || !!(run.result && run.result.with_subtitles);
   return (
     <>
       <div className={s.card}>
@@ -873,6 +879,16 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
               </p>
             )}
           </div>
+        )}
+        {(run.subtitle_edits || []).length > 0 && (
+          <p className={s.muted}>
+            {L(`${run.subtitle_edits.length} جملهٔ زیرنویس که تیم نوشته، دقیقاً همون‌طور اومده.`, `${run.subtitle_edits.length} subtitle line${run.subtitle_edits.length > 1 ? "s" : ""} typed by the team, written exactly as typed.`)}
+          </p>
+        )}
+        {run.result && run.result.with_subtitles && stageOf(run) === "cut" && (
+          <p className={s.muted}>
+            {L("برش و زیرنویس با هم: پیش‌نمایش زیرنویس داره و جمله‌هاش پایین‌تر قابل ویرایشن. با تأیید، هم فایل برش (بدون زیرنویس، برای موشن‌گرافیک) و هم فایل با زیرنویس با کیفیت کامل می‌رن توی Drive.", "Cut and subtitles together: the preview has the subtitles and their lines can be edited below. On approval both the cut (without subtitles, for motion graphics) and the subtitled file go to Drive at full quality.")}
+          </p>
         )}
         {run.hand && (
           <p className={s.muted}>
@@ -907,7 +923,7 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
         )}
         {isLatest && run.status === "failed" && (
           <div>
-            <button className={s.btn} disabled={!!busy} onClick={() => act("retry", () => api(`/projects/${project.id}/rerun`, { method: "POST" }))}>
+            <button className={s.btn} disabled={!!busy} onClick={() => act("retry", () => api(`/projects/${project.id}/rerun`, { method: "POST", body: { run_id: run.id } }))}>
               {L("ادامه از همون‌جا", "Continue from where it stopped")}
             </button>
           </div>
@@ -944,7 +960,9 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
         {continueAsk && (
           <div className={s.row}>
             <span className={s.grow}>
-              {L(`کار پروژه از ${runName(run)} ادامه پیدا کنه؟ این نسخه همون‌طور تأییدشده می‌مونه و «مرحلهٔ بعد» دوباره زیرنویس و موشن‌گرافیک رو از روی همین فایل پیشنهاد می‌ده. هر چیزی که بعدش ساخته شده توی تاریخچه و Drive می‌مونه.`, `Continue the project from ${runName(run)}? It stays approved as it is, and «Next step» offers subtitles and motion graphics again, made from this file. Everything made after it stays in the history and in Drive.`)}
+              {trackOf(run) === "base"
+                ? L(`کار پروژه از ${runName(run)} ادامه پیدا کنه؟ این نسخه همون‌طور تأییدشده می‌مونه و «مرحلهٔ بعد» دوباره زیرنویس و موشن‌گرافیک رو از روی همین فایل پیشنهاد می‌ده. هر چیزی که بعدش ساخته شده توی تاریخچه و Drive می‌مونه.`, `Continue the project from ${runName(run)}? It stays approved as it is, and «Next step» offers subtitles and motion graphics again, made from this file. Everything made after it stays in the history and in Drive.`)
+                : L(`${runName(run)} نسخهٔ فعلی این مرحله بشه؟ همون‌طور تأییدشده می‌مونه؛ نسخه‌های بعدش توی تاریخچه و Drive می‌مونن.`, `Make ${runName(run)} this step's current version? It stays approved as it is; the versions after it stay in the history and in Drive.`)}
             </span>
             <button className={`${s.btn} ${s.primary}`} disabled={!!busy} onClick={() => act("continue", () => api(`/projects/${project.id}/continue`, { method: "POST", body: { run_id: run.id } }).then(() => setContinueAsk(false)))}>
               {L("بله، از این نسخه ادامه بده", "Yes, continue from it")}
@@ -1048,15 +1066,29 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
               </Fold>
             )}
 
-            {stageOf(run) === "subtitles" && reviewing && <SubtitleSettings project={project} reload={reload} remake />}
+            {r.subtitles_error && (
+              <p className={s.error}>
+                {L("زیرنویس همراه این برش ساخته نشد؛ برش رو مثل همیشه بررسی کن، بعد از تأیید زیرنویس جدا ساخته می‌شه. دلیل: ", "The subtitles could not be made with this cut; review the cut as usual, and the subtitles step is offered once it is approved. Why: ")}
+                <bdi>{r.subtitles_error}</bdi>
+              </p>
+            )}
+            {hasLines && reviewing && <SubtitleSettings project={project} reload={reload} remake />}
             {stageOf(run) === "graphics" && reviewing && <GraphicsLook project={project} reload={reload} />}
-            {stageOf(run) === "subtitles" && ACTIVE.indexOf(run.status) < 0 && run.status !== "failed" && (
+            {hasLines && ACTIVE.indexOf(run.status) < 0 && run.status !== "failed" && (
               reviewing ? (
                 <div className={s.card}>
                   <h2 className={s.h2}>
                     <Subtitles size={18} aria-hidden style={{ verticalAlign: "-3px" }} /> {L("ویرایش متن زیرنویس", "Edit the subtitle text")}
                   </h2>
                   <SubtitleEditor project={project} run={run} editable corrections={corrections} busy={busy} act={act} />
+                  {run.hand && corrections.some((c) => c.line) && (
+                    // a hand version has no written corrections: its typed lines make the same edit again with them
+                    <div className={s.row}>
+                      <button className={`${s.btn} ${s.primary}`} disabled={!!busy} onClick={() => act("rerun", () => api(`/projects/${project.id}/rerun`, { method: "POST", body: { run_id: run.id } }))}>
+                        {busy === "rerun" ? L("در حال شروع…", "Starting…") : L(`ساخت نسخهٔ ${run.version + 1} با این جمله‌ها`, `Make version ${run.version + 1} with these lines`)}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <Fold title={L("متن زیرنویس", "Subtitle text")}>
@@ -1115,7 +1147,7 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
                   <CorrectionForm project={project} run={run} busy={busy} act={act} general />
                 </div>
                 <div className={s.row}>
-                  <button className={`${s.btn} ${s.primary}`} disabled={!!busy || !corrections.length} onClick={() => act("rerun", () => api(`/projects/${project.id}/rerun`, { method: "POST" }))}>
+                  <button className={`${s.btn} ${s.primary}`} disabled={!!busy || !corrections.length} onClick={() => act("rerun", () => api(`/projects/${project.id}/rerun`, { method: "POST", body: { run_id: run.id } }))}>
                     {busy === "rerun"
                       ? L("در حال شروع…", "Starting…")
                       : r.step === "plan" || stageOf(run) === "graphics"
@@ -1129,6 +1161,9 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
             {reviewing && (
               <div className={s.card}>
                 <h2 className={s.h2}>{L("تأیید", "Approval")}</h2>
+                {r.full_pending && !r.full && (
+                  <p className={s.muted}>{L("فایل با کیفیت کامل از وقتی بازبینی باز شد در حال ساخته شدنه؛ تأیید منتظرش می‌مونه و چیزی دوباره ساخته نمی‌شه.", "The full-quality file has been rendering since the review opened; an approval waits for it and nothing is made twice.")}</p>
+                )}
                 {canApprove ? (
                   !confirm ? (
                     <div>
@@ -1201,7 +1236,8 @@ function Project({ id }) {
     load();
   }, [load]);
   const latest = d && (d.runs.find((r) => r.id === d.project.latest_run_id) || d.runs[d.runs.length - 1]);
-  const active = latest && ACTIVE.includes(latest.status);
+  const tracks = (d && d.tracks) || {};
+  const active = !!d && d.runs.some((r) => Object.values(tracks).includes(r.id) && ACTIVE.includes(r.status));
   useEffect(() => {
     if (!active) return;
     const t = setInterval(load, 20000);
@@ -1210,6 +1246,9 @@ function Project({ id }) {
   if (error && !d) return <div className={s.error} dir={uiDir()}>{error}</div>;
   if (!d) return <p className={s.muted} dir={uiDir()}>{L("در حال بارگذاری…", "Loading…")}</p>;
   const run = d.runs.find((r) => r.id === sel) || latest;
+  const track = run ? trackOf(run) : "base";
+  // the current version of the track on screen: the one corrections, approval and «Back to editing» act on
+  const current = d.runs.find((r) => r.id === tracks[track]) || latest;
   const p = d.project;
   return (
     <div dir={uiDir()} style={{ display: "contents" }}>
@@ -1266,22 +1305,22 @@ function Project({ id }) {
         {d.can_share && <RemoveProject id={p.id} />}
       </div>
       <ApprovedFiles p={p} files={d.approved || []} />
-      <Steps runs={d.runs} project={p} />
-      <GoBack runs={d.runs} latest={latest} current={run} pick={setSel} />
-      {d.runs.length > 1 && (
+      <Steps runs={d.runs} project={p} tracks={tracks} track={track} pick={setSel} />
+      <NextSteps project={p} stages={d.next_stages || []} reload={load} />
+      <GoBack runs={d.runs} tracks={tracks} track={track} current={run} pick={setSel} />
+      {d.runs.filter((r) => trackOf(r) === track).length > 1 && (
         <div className={s.seg} role="tablist" aria-label={L("نسخه‌ها", "Versions")}>
-          {d.runs.map((r) => (
+          {d.runs.filter((r) => trackOf(r) === track).map((r) => (
             <button key={r.id} role="tab" aria-selected={r.id === run.id} className={r.id === run.id ? s.segOn : ""} onClick={() => setSel(r.id)}>
               {runName(r)}
             </button>
           ))}
         </div>
       )}
-      {run.id === latest.id && <NextSteps project={p} stages={d.next_stages || []} reload={load} />}
       {error && <div className={s.error}>{error}</div>}
-      {run && <RunView key={run.id} run={run} project={p} isLatest={run.id === latest.id} corrections={run.id === latest.id ? d.corrections : []} canApprove={d.can_approve} me={d.me} reload={load}
-        reopenable={reopenTarget(d.runs, run, latest)} continuable={continueTarget(run, latest)}
-        laterSteps={d.runs.some((r) => ["subtitles", "graphics"].includes(stageOf(r)) && ["cut", "dub", "twin", "subtitles"].includes(stageOf(run)) && stageOf(r) !== stageOf(run) && r.created_at > run.created_at)} />}
+      {run && <RunView key={run.id} run={run} project={p} isLatest={run.id === current.id} corrections={(d.corrections_by_run || {})[run.id] || []} canApprove={d.can_approve} me={d.me} reload={load}
+        reopenable={reopenTarget(d.runs, run, current)} continuable={continueTarget(run, current)}
+        laterSteps={trackOf(run) === "base" && d.runs.some((r) => trackOf(r) !== "base" && r.created_at > run.created_at)} />}
     </div>
   );
 }

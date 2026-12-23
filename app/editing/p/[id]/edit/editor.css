@@ -171,3 +171,12 @@
 .he .save[data-st="error"]{color:var(--danger)}
 /* the zoom buttons share the transport row: on a phone every control gets a little narrower */
 @media (max-width:440px){#he-transport{padding:0 6px;gap:0}#he-transport .icon{width:33px}#he-transport .tc{min-width:92px;font-size:13px}}
+/* the version's subtitle over the picture (a cut made with its subtitles): a tap edits the line */
+.he #he-sub{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);max-width:88%;padding:6px 12px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font:700 clamp(14px,2.6vh,22px)/1.35 Vazirmatn,system-ui,sans-serif;text-align:center;cursor:text;z-index:3}
+.he #he-sub.edited{box-shadow:0 0 0 2px #ffe600}
+.he .he-subList{list-style:none;margin:0 0 12px;padding:0;max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.he .he-subList li{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start}
+.he .he-subList li .t{font-variant-numeric:tabular-nums;color:var(--muted);padding-top:8px;font-size:13px}
+.he .he-subList textarea{width:100%;font:inherit;font-size:15px;padding:8px;border-radius:8px;resize:vertical}
+.he .he-subList li.gone{opacity:.45}
+.he .he-subList li.edited textarea{box-shadow:0 0 0 2px #ffe600}

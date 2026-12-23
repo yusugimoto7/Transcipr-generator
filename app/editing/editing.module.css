@@ -174,3 +174,8 @@ h3.h3 { font-size: 14.5px; margin: 0; }
 .subText { font-size: 15px; line-height: 1.7; }
 .subLines li.subDirty { border-inline-start-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }
 .subLines li.subEdited { border-inline-start-color: #067647; background: rgba(6, 118, 71, 0.06); }
+/* each step is a track the team switches between (subtitles and motion graphics go on side by side) */
+.stepBtn { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.stepBtn:disabled { cursor: default; }
+.stepSel { box-shadow: 0 0 0 2px var(--text); }
+.stepSub { font-size: 12px; color: var(--text-2); }

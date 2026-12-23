@@ -1,6 +1,6 @@
 import { guard, json } from "../../../../../../../lib/editing/auth";
 import { get } from "../../../../../../../lib/editing/store";
-import { loadProject } from "../../../../../../../lib/editing/projects";
+import { loadProject, runsOf, tracksOf } from "../../../../../../../lib/editing/projects";
 import { audioFrom, transcribe } from "../../../../../../../lib/voice";
 import { correctionsFromSpeech } from "../../../../../../../lib/voice/corrections";
 
@@ -15,7 +15,10 @@ export async function POST(request, { params }) {
   if (g.res) return g.res;
   try {
     const project = await loadProject(g.user, params.id);
-    const run = (await get(`runs/${project.latest_run_id}.json`))?.data;
+    // the version spoken about: the one the page shows (?run=), which must be its step's current version
+    const runs = await runsOf(project.id);
+    const want = new URL(request.url).searchParams.get("run") || project.latest_run_id;
+    const run = Object.values(tracksOf(project, runs)).includes(want) ? runs.find((r) => r.id === want) : null;
     if (!run || run.status !== "review") return json({ error: "corrections can be added while the latest version is waiting for review" }, 409);
     const { file } = await audioFrom(request);
     const text = await transcribe(file);

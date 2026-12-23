@@ -136,7 +136,7 @@ function Projects({ user }) {
                       {p.topic && <span className={`${s.kbTopic} ${/[\u0600-\u06FF]/.test(p.topic) ? s.rtl : ""}`}>{p.topic}</span>}
                       <span className={s.kbBadges}>
                         {st && <Pill status={st} />}
-                        <span className={s.kbBadge}>v{p.latest_version}</span>
+                        <span className={s.kbBadge}>v{p.latest ? p.latest.version : p.latest_version}</span>
                         <span className={s.kbBadge}><Clock size={12} aria-hidden /> {when(p.latest?.updated_at || p.created_at)}</span>
                         {ACTIVE.includes(st) && <span className={`${s.kbBadge} ${s.pulse}`}>{L("در حال کار…", "working…")}</span>}
                         <span className={s.grow} />
