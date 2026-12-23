@@ -151,6 +151,13 @@ There is no test suite. Diagnostics live in the deployed app instead:
   (mapped through the version's cut map to the original's seconds) and a «زیرنویس» list; a tap edits a line, the
   typed lines are kept in the draft (`subs`) and go with «Make version» as `subtitles` [{before, text, src_s}]
   (`subtitleEditsFrom`, `run.subtitle_edits`), written exactly as typed by the worker.
+- Subtitles need no review (Hamed, Dec 23 2026: «این مرحله‌ای هم که ساب تایتل رو میخواد بزنه لازم نیست من ساب تایتل
+  رو چک بکنم … روی ویدیو ادیتور اگه لازم باشه من اونجا دستی بتونم که تغییرات رو اعمال بکنم»): `newRun` gives every
+  subtitles version `auto_approve`, and english-sugimotovisa finishes it in one job (preview, full-quality file,
+  approved, `approval.auto`). Should a worker still stop one at review, `autoApprove` approves it as `AUTO` (not one
+  that came back with a delivery error, and not one taken back to editing). The hand editor opens on the cut's current
+  version in review or approved (`handEdit`, edit page) and shows the lines of the cut or of the Subtitles step made on
+  it; the next version keeps subtitles (`subsOfCut`). The project page says so on a subtitles version.
 - Removing a project (Hamed, Nov 11 2026: "an option to remove / delete cards"): a bin on each board card and «حذف / Delete» on the project page, for its owner or the admin (`canShare`), each asked once more on the page. `DELETE /api/editing/projects/<id>` → `removeProject` sets `removed_at` / `removed_by`; `listProjects` and `loadProject` treat it as gone (404). Nothing else is deleted: runs, corrections and the files in Drive stay, so a mistake is undone by clearing `removed_at` on `projects/<id>.json`.
 - Sharing a project (Hamed, Nov 14 2026: "a share button, to send it to team mates or copy the link"): «اشتراک / Share» next to Delete on the project page (`ShareProject`): the phone's share sheet or a copied `/editing/p/<id>` link, and teammates who can see the project (`GET /api/editing/projects/<id>/share`) picked with an optional note get a push and an inbox line (`POST …/share`). It changes nobody's access.
 - Rules that never change: the automatic cut removes only pauses, false starts and retakes (decided in english-sugimotovisa, never here; anything more is a person's own edit in the hand editor); a version can be approved only after it reached review; nothing is posted to Instagram or TikTok from this section; a change to the editing rules goes into english-sugimotovisa's files, never only into this app.

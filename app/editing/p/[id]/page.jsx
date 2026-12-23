@@ -1066,6 +1066,11 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
               </Fold>
             )}
 
+            {stageOf(run) === "subtitles" && run.auto_approve && !run.reopened && (
+              <p className={s.muted}>
+                {L("زیرنویس بدون بازبینی جدا نهایی می‌شه: پیش‌نمایش، فایل با کیفیت کامل و تأیید، همه در همین یک مرحله. اگه جایی رو خواستی عوض کنی، «ویرایش با دست» روی برش رو باز کن؛ زیرنویس هم همون‌جاست.", "Subtitles are finished without a review of their own: preview, full-quality file and approval in this one step. To change anything, open «Edit by hand» on the cut; the subtitles are there too.")}
+              </p>
+            )}
             {r.subtitles_error && (
               <p className={s.error}>
                 {L("زیرنویس همراه این برش ساخته نشد؛ برش رو مثل همیشه بررسی کن، بعد از تأیید زیرنویس جدا ساخته می‌شه. دلیل: ", "The subtitles could not be made with this cut; review the cut as usual, and the subtitles step is offered once it is approved. Why: ")}
@@ -1097,7 +1102,7 @@ function RunView({ run, project, isLatest, corrections, canApprove, me, reload, 
               )
             )}
 
-            {reviewing && stageOf(run) === "cut" && r.preview && (
+            {isLatest && ["review", "approved"].includes(run.status) && stageOf(run) === "cut" && r.preview && (
               <div className={s.card}>
                 <h2 className={s.h2}>
                   <Scissors size={18} aria-hidden style={{ verticalAlign: "-3px" }} /> {L("ویرایش با دست", "Edit by hand")}

@@ -94,11 +94,14 @@ export default function Page({ params }) {
         if (gone) return;
         // the cut's current version: subtitles or graphics may be the version changed last
         const run = d.runs.find((r) => r.id === ((d.tracks || {}).base || d.project.latest_run_id));
-        const ok = run && (run.stage || "cut") === "cut" && run.status === "review" && run.result && run.result.preview;
+        const ok = run && (run.stage || "cut") === "cut" && ["review", "approved"].includes(run.status) && run.result && run.result.preview;
         if (!ok) return setState({ phase: "closed" });
         ctx.current = { d, run };
-        const lines = run.result && run.result.with_subtitles
-          ? api(`/projects/${params.id}/subtitles?run=${run.id}`).then((r) => { ctx.current.lines = r.lines || []; }).catch(() => {})
+        // the subtitles on this cut: made with it, else the Subtitles step's current version made on it (same seconds)
+        const subRun = d.runs.find((r) => r.id === (d.tracks || {}).subtitles && r.base && r.base.cut === run.id);
+        const from = run.result && run.result.with_subtitles ? run : subRun;
+        const lines = from
+          ? api(`/projects/${params.id}/subtitles?run=${from.id}`).then((r) => { ctx.current.lines = r.lines || []; }).catch(() => {})
           : Promise.resolve();
         return Promise.all([lines, api(`/projects/${params.id}/draft?run=${run.id}`).then((r) => { ctx.current.draft = r.draft; }).catch(() => {})])
           .then(check);
@@ -151,7 +154,7 @@ export default function Page({ params }) {
               </>
             )}
             {state.phase === "closed" && (
-              <p>{L("ویرایشگر روی نسخهٔ برشی باز می‌شه که منتظر بازبینیه. این پروژه الان چنین نسخه‌ای نداره.", "The editor opens on a cut version that is waiting for review. This project has none right now.")}</p>
+              <p>{L("ویرایشگر روی نسخهٔ فعلی برش باز می‌شه، وقتی آمادهٔ بازبینیه یا تأیید شده. این پروژه الان چنین نسخه‌ای نداره (شاید هنوز در حال ساخته).", "The editor opens on the cut's current version once it is ready for review or approved. This project has none right now (it may still be in the making).")}</p>
             )}
             {state.phase === "error" && <div className={s.error}>{state.error}</div>}
             <Link href={`/editing/p/${params.id}`}>{L("برگشت به پروژه", "Back to the project")}</Link>
