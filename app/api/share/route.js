@@ -1,6 +1,7 @@
 import { userForVoiceKey } from "../../../lib/voice/key";
 import { parseLinks } from "../../../lib/custom-news";
 import { startJob } from "../../../lib/jobs";
+import { expandShareLink } from "../../../lib/social-post";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,7 +59,7 @@ export async function POST(request) {
   const text = [b.text, b.url].filter(Boolean).join("\n");
   const links = parseLinks(text, 3);
   if (!links.length) return reply(fa ? "لینکی پیدا نشد؛ از دکمهٔ Share خودِ پست بفرست." : "No link found; send it from the post's own Share button.", 400);
-  const resolved = await Promise.all(links.map(resolve));
+  const resolved = await Promise.all(links.map(async (l) => expandShareLink(await resolve(l))));
   // what came with the link (a caption, a few words typed in the Shortcut) frames the card, never its facts
   const rest = String(text).replace(/https?:\/\/[^\s<>"'،]+/gi, " ").replace(/\s+/g, " ").trim();
   const note = [String(b.note || "").trim(), rest].filter(Boolean).join(" · ").slice(0, 1500);
