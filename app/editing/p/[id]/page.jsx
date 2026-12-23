@@ -1373,6 +1373,7 @@ function ApprovedFiles({ p, files }) {
                   <Copy size={13} aria-hidden /> {L("ادامه در پروژهٔ جدید", "Continue in a new project")}
                 </Link>
                 <ToCalendar p={p} file={x} cal={cal} onAdded={loadCal} />
+                <ReelCaption p={p} file={x} open={x.run_id === files[files.length - 1].run_id} />
               </li>
             ))}
           </ul>
@@ -1422,6 +1423,118 @@ function ToCalendar({ p, file, cal, onAdded }) {
       </button>
       {msg && <span className={s.muted}>{msg}</span>}
     </>
+  );
+}
+
+// The Instagram caption of an approved version (Hamed, Dec 23 2026: «add this caption section into the platform
+// (after approving versions)»): written on the server from what the video says, short and formal
+// (`lib/editing/captions.js`), typed over here and kept exactly as typed; «Add to content calendar» puts this
+// same text on the card. The newest approved file shows it open; the others open it with a tap, so a caption is
+// written only for a version someone looks at.
+function ReelCaption({ p, file, open: first }) {
+  const [open, setOpen] = useState(first);
+  const [c, setC] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const take = (d) => {
+    setC(d);
+    setDraft((cur) => (c && cur !== c.text ? cur : d.text || ""));
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    let stop = false;
+    let timer = null;
+    const load = () =>
+      api(`/projects/${p.id}/caption?run=${file.run_id}`)
+        .then((d) => {
+          if (stop) return;
+          take(d);
+          if (d.writing) timer = setTimeout(load, 3000);
+        })
+        .catch((e) => !stop && setMsg(String(e.message || e)));
+    load();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, p.id, file.run_id, c && c.writing]);
+  const save = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const d = await api(`/projects/${p.id}/caption`, { method: "POST", body: { run_id: file.run_id, text: draft } });
+      setC(d);
+      setDraft(d.text);
+      setMsg(L("ذخیره شد", "Saved"));
+    } catch (e) {
+      setMsg(String(e.message || e));
+    }
+    setBusy(false);
+  };
+  const again = async () => {
+    if (c && c.text && !confirm(L("کپشن دوباره از روی زیرنویس نوشته بشه؟ متن فعلی جایگزین می‌شه.", "Write the caption again from the subtitles? The current text is replaced."))) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const d = await api(`/projects/${p.id}/caption`, { method: "POST", body: { run_id: file.run_id, action: "write" } });
+      setC({ ...d, text: "" });
+      setDraft("");
+    } catch (e) {
+      setMsg(String(e.message || e));
+    }
+    setBusy(false);
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setMsg(L("کپی شد", "Copied"));
+    } catch (_) {}
+  };
+  if (!open) {
+    return (
+      <button className={s.kbBadge} onClick={() => setOpen(true)} style={{ cursor: "pointer" }}>
+        <Sparkles size={13} aria-hidden /> {L("کپشن اینستاگرام", "Instagram caption")}
+      </button>
+    );
+  }
+  const writing = c === null || c.writing;
+  return (
+    <div style={{ flexBasis: "100%", marginTop: 6 }}>
+      <div className={s.muted} style={{ marginBottom: 4 }}>
+        <Sparkles size={13} aria-hidden style={{ verticalAlign: "-2px" }} /> {L("کپشن اینستاگرام", "Instagram caption")}
+        {" · "}
+        {writing
+          ? L("…در حال نوشتن از روی زیرنویس ویدیو", "Writing it from the video's subtitles…")
+          : c.edited_at
+            ? L("ویرایش‌شده با دست", "Edited by hand")
+            : L("نوشته‌شده از روی زیرنویس؛ قبل از انتشار با ویدیو مقایسه کنید", "Written from the subtitles; check it against the video before posting")}
+      </div>
+      {c && c.error && !writing && <p className={s.muted}>{L("کپشن نوشته نشد: ", "The caption was not written: ") + c.error}</p>}
+      <textarea
+        className={s.textarea}
+        dir="auto"
+        rows={8}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        disabled={writing}
+        placeholder={writing ? L("…در حال نوشتن", "Writing…") : L("کپشن رو اینجا بنویسید", "Type the caption here")}
+        style={{ width: "100%", fontFamily: "inherit", lineHeight: 1.7 }}
+      />
+      <div className={s.row} style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+        <button className={s.kbBadge} onClick={save} disabled={busy || writing || !c || draft === c.text} style={{ cursor: "pointer" }}>
+          <Check size={13} aria-hidden /> {L("ذخیره", "Save")}
+        </button>
+        <button className={s.kbBadge} onClick={copy} disabled={!draft} style={{ cursor: "pointer" }}>
+          <Copy size={13} aria-hidden /> {L("کپی", "Copy")}
+        </button>
+        <button className={s.kbBadge} onClick={again} disabled={busy || writing} style={{ cursor: "pointer" }}>
+          <Sparkles size={13} aria-hidden /> {L("نوشتن دوباره", "Write again")}
+        </button>
+        {msg && <span className={s.muted}>{msg}</span>}
+      </div>
+    </div>
   );
 }
 

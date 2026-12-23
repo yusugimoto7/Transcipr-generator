@@ -365,6 +365,21 @@ Full detail in `instagram-story`. Essentials:
 - Approval covers captions + media of the switched-on channels; any change needs a new approval.
 - **Posting to the networks is off for now** (Oct 18 2026: "disable the automatic posting on platforms; only we have options to download on computer or upload on Google Drive; after testing credentials we can enable"). `CALENDAR_PLATFORM_POSTING` is the master switch; each post has "Download to this computer" and "Save to Google Drive". Enable only after every channel's credentials are tested.
 
+- **Reel captions from Video Editing** (Hamed, Dec 23 2026, on the ATIP reel). A first caption that retold the
+  whole video step by step was rejected: «کپشن اینقدر نباید طولانی باشه … انگار کل ترانسکریپت صحبت‌های من رو
+  نوشتی، خلاصه باید بیاری در حد یکی دو تا پاراگراف کوتاه و بعدم 3 تا هشتگ. از کلمه مهاجرت هم استفاده نکن»; the
+  short one in spoken first person was rejected too: «کامل رسمی باشه». So a reel caption is: a summary in one or
+  two short paragraphs (about 500 characters), formal written Persian («می‌خواهید»، «است») in Sugimoto Visa's
+  voice, Hamed named only in the third person («آقای حامد سوگیموتو … توضیح می‌دهند»), one ask (the video's own
+  comment word if it has one, else booking a consultation from the bio link), then exactly 3 hashtags, and never
+  the word «مهاجرت» in any form («اداره مهاجرت» → IRCC, #ویزای_کانادا instead of #مهاجرت_کانادا). Facts only
+  from the video. The approved example:
+  > ویزا یا پرمیت کانادا دریافت کرده‌اید و می‌خواهید از کنسل یا هلد نشدن آن مطمئن شوید؟ در روزهای اخیر، ویزا و
+  > پرمیت شمار محدودی از افراد کنسل شده یا برای بررسی بیشتر موقتاً هلد شده است. روش بررسی وضعیت به این بستگی
+  > دارد که پرونده را خودتان ثبت کرده‌اید، مشاورتان، یا فردی که اکنون به او دسترسی ندارید. …
+  > #ویزای_کانادا #ATIP #GCMS
+  Rules in `lib/editing/captions.js` (the project page's caption section and the calendar card).
+
 ## 12. How we learn
 
 - Since Oct 21 2026 Hamed teaches the app directly: "🧠 از این یادداشت یاد بگیر" under his edit notes keeps
