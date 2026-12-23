@@ -21,7 +21,8 @@ export const STATUS = {
   rendering: ["در حال برش", "Cutting"],
   verifying: ["در حال بررسی برش", "Checking the cut"],
   review: ["آمادهٔ بازبینی", "Ready for review"],
-  delivering: ["در حال کپی در درایو", "Copying to Drive"],
+  // the full-quality file is made here, its upload to Drive takes seconds (23 Dec 2026: 25.5 of 26 minutes were the encode)
+  delivering: ["در حال ساخت فایل نهایی", "Making the final file"],
   approved: ["تأییدشده", "Approved"],
   // a stopped version keeps what it finished and continues from there (Hamed, 5 Nov 2026)
   failed: ["متوقف شد", "Stopped"],
