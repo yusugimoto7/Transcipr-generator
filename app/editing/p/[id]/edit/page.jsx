@@ -41,8 +41,9 @@ export default function Page({ params }) {
       t: L,
       rtl: getLang() === "fa",
       onClose: () => (window.location.href = `/editing/p/${params.id}`),
-      onSave: async (cut) => {
-        await api(`/projects/${params.id}/edit`, { method: "POST", body: { run_id: run.id, ...cut } });
+      canApprove: !!d.can_approve,
+      onSave: async (cut, { approve = false } = {}) => {
+        await api(`/projects/${params.id}/edit`, { method: "POST", body: { run_id: run.id, ...cut, approve } });
         window.location.href = `/editing/p/${params.id}`;
       },
     });

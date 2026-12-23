@@ -826,7 +826,11 @@ export function mountEditor(host, opts) {
       + (ovs.length ? `<h4>${t("تصویرها", "Overlays")}</h4><table><tr><th>#</th><th>${t("از", "From")}</th><th>${t("تا", "To")}</th><th>${t("اندازه", "Size")}</th><th>${t("مرکز", "Centre")}</th></tr>${orows}</table>` : "")
       + (changed() ? `<p><button class="pill ghost" id="he-sReset">${t("برگشت به برش اتوماتیک (پاک کردن ویرایش من)", "Back to the automatic cut (clear my edit)")}</button></p>` : "")
       + `<div class="row"><button class="pill ghost" id="he-sClose">${making ? t("ادامهٔ ویرایش", "Keep editing") : t("بستن", "Close")}</button>`
-      + (making ? `<button class="pill primary" id="he-sMake"${changed() ? "" : " disabled"}>${t(`ساخت نسخهٔ ${v2}`, `Make version ${v2}`)}</button>` : "") + `</div>`
+      // an approver's «Make and approve» (Hamed, Dec 23 2026): the new version is approved the moment it is made
+      + (making && opts.canApprove ? `<button class="pill ghost" id="he-sMake"${changed() ? "" : " disabled"}>${t(`فقط ساخت نسخهٔ ${v2}`, `Only make version ${v2}`)}</button>`
+        + `<button class="pill primary" id="he-sApprove"${changed() ? "" : " disabled"}>${t(`ساخت و تأیید نسخهٔ ${v2}`, `Make and approve version ${v2}`)}</button>`
+        : making ? `<button class="pill primary" id="he-sMake"${changed() ? "" : " disabled"}>${t(`ساخت نسخهٔ ${v2}`, `Make version ${v2}`)}</button>` : "") + `</div>`
+      + (making && opts.canApprove && changed() ? `<p style="margin-top:12px">${t("«ساخت و تأیید» یعنی این برش رو همین‌جا قبول داری: نسخه ساخته می‌شه و همون لحظه تأیید می‌شه و فایل با کیفیت کامل خودش می‌ره توی Drive، بدون دوباره زدن «تأیید». اگه بعداً خواستی، «برگشت به ادیت» همیشه هست.", "«Make and approve» means you accept this cut here: the version is made, approved the moment it is ready, and its full-quality file goes to Drive by itself, with no second Approve. «Back to editing» is always there if you change your mind.")}</p>` : "")
       + (making && !changed() ? `<p style="margin-top:12px">${t("هنوز چیزی عوض نشده.", "Nothing has changed yet.")}</p>` : "") + `</div>`;
     sh.hidden = false;
     $("sClose").onclick = () => { if (!saving) sh.hidden = true; };
@@ -836,12 +840,15 @@ export function mountEditor(host, opts) {
       const b = snap(); segs = baseSegs.map((x) => ({ ...x, id: nextId++ })); ovs = []; sel = null; tnow = 0; commit(b); sh.hidden = true; render(); seekVideo();
     };
     sh.onclick = (e) => { if (e.target === sh && !saving) sh.hidden = true; };
-    const mk = $("sMake");
-    if (mk) mk.onclick = async () => {
-      saving = true; mk.disabled = true; mk.textContent = t("در حال فرستادن…", "Sending…");
-      try { clearTimeout(saveTimer); saveTimer = 0; await opts.onSave(cutList()); past = []; baseSnap = editKey(); }
-      catch (err) { saving = false; mk.disabled = false; mk.textContent = t(`ساخت نسخهٔ ${v2}`, `Make version ${v2}`); toast(err.message || String(err)); }
+    const send = (btn, approve) => async () => {
+      const label = btn.textContent, other = btn.id === "he-sMake" ? $("sApprove") : $("sMake");
+      saving = true; btn.disabled = true; if (other) other.disabled = true; btn.textContent = t("در حال فرستادن…", "Sending…");
+      try { clearTimeout(saveTimer); saveTimer = 0; await opts.onSave(cutList(), { approve }); past = []; baseSnap = editKey(); }
+      catch (err) { saving = false; btn.disabled = false; if (other) other.disabled = false; btn.textContent = label; toast(err.message || String(err)); }
     };
+    const mk = $("sMake"), ap = $("sApprove");
+    if (mk) mk.onclick = send(mk, false);
+    if (ap) ap.onclick = send(ap, true);
   }
   $("list").onclick = () => showList(false);
   $("done").onclick = () => showList(true);

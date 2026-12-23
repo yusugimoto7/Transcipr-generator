@@ -1,7 +1,7 @@
 import { guard, json, publicUser, allUsers } from "../../../../../lib/editing/auth";
 import { accessOf } from "../../../../../lib/editing/access";
 import { get } from "../../../../../lib/editing/store";
-import { loadProject, runsOf, correctionsOf, canApprove, isAdmin, nextStages, accessOfProject, canShare, approvedFiles, removeProject } from "../../../../../lib/editing/projects";
+import { loadProject, runsOf, correctionsOf, canApprove, isAdmin, nextStages, accessOfProject, canShare, approvedFiles, removeProject, autoApprove } from "../../../../../lib/editing/projects";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,9 +12,14 @@ export async function GET(request, { params }) {
   const g = await guard(request);
   if (g.res) return g.res;
   try {
-    const project = await loadProject(g.user, params.id);
+    let project = await loadProject(g.user, params.id);
     const owner = (await get(`users/${project.owner_id}.json`))?.data || null;
-    const runs = await runsOf(project.id);
+    let runs = await runsOf(project.id);
+    // a version made with «Make and approve» whose arrival in review was not reported (the worker's call lost)
+    if (await autoApprove(project, runs)) {
+      project = await loadProject(g.user, params.id);
+      runs = await runsOf(project.id);
+    }
     const latest = runs.find((r) => r.id === project.latest_run_id) || runs[runs.length - 1] || null;
     const corrections = latest ? await correctionsOf(latest.id) : [];
     const strip = (r) => (isAdmin(g.user) ? r : { ...r, log_tail: undefined });
