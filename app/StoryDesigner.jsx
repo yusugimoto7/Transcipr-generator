@@ -215,8 +215,8 @@ export default function StoryDesigner({ page, bg = "purple", busy, onMake, onRes
                 <div aria-hidden style={{ position: "absolute", left: 0, right: 0, top: SAFE_BOTTOM, bottom: 0, background: "rgba(0,0,0,0.16)", borderTop: "3px dashed rgba(255,255,255,0.55)", pointerEvents: "none" }} />
               </>
             )}
-            <div ref={refs.headline} {...grab("headline")} style={{ flex: "none", fontWeight: 800, fontSize: h, lineHeight: 1.5, maxWidth: 940, margin: 0, ...placed("headline") }}>
-              <span style={{ background: c.box, color: c.boxText, padding: "12px 26px", borderRadius: 16, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{faDigits(page.headline)}</span>
+            <div ref={refs.headline} {...grab("headline")} style={{ flex: "none", fontWeight: 800, fontSize: h, lineHeight: 1.72, maxWidth: 940, margin: 0, ...placed("headline") }}>
+              <span style={{ background: c.box, color: c.boxText, padding: ".2em .55em", borderRadius: 16, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{faDigits(page.headline)}</span>
               {m && sel === "headline" && handle("headline")}
             </div>
             {hasShot && (
@@ -226,8 +226,8 @@ export default function StoryDesigner({ page, bg = "purple", busy, onMake, onRes
               </div>
             )}
             {page.body && (
-              <div ref={refs.body} {...grab("body")} style={{ flex: "none", marginTop: 40, fontWeight: 800, fontSize: b, lineHeight: 1.5, maxWidth: 940, ...placed("body") }}>
-                <span style={{ background: c.box, color: c.boxText, padding: "12px 26px", borderRadius: 16, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{faDigits(page.body)}</span>
+              <div ref={refs.body} {...grab("body")} style={{ flex: "none", marginTop: 40, fontWeight: 800, fontSize: b, lineHeight: 1.72, maxWidth: 940, ...placed("body") }}>
+                <span style={{ background: c.box, color: c.boxText, padding: ".2em .55em", borderRadius: 16, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{faDigits(page.body)}</span>
                 {m && sel === "body" && handle("body")}
               </div>
             )}

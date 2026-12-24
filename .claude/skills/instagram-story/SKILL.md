@@ -227,3 +227,5 @@ Nov 22 2026: **no call to action on a story, ever, unless Hamed asks for one** (
 - One screenshot per page, as before. `SHOT_VERSION` 5, so older shots are not reused.
 
 - **Quick story from the list (Hamed, Dec 24 2026):** a phone icon on every topic card in every list starts the `story` job with his defaults: 1 page, `simple`, screenshot on page 1, background the brand kit's dark green `#0b3d36` (`STORY_QUICK_BG` in `app/page.jsx`, sent as a hex like the colour wheel's). A topic that already has a story asks once before it is replaced. The form on the topic page keeps purple as its own default.
+
+- **Boxed lines never overlap (Hamed, Dec 24 2026: «نوشته‌های فارسی کامل دیده نمیشن، انگار تو هم رفتن»):** each line of the boxed text is its own box, so the line height must be taller than a line's box. `.body` is `line-height:1.72` with the box padding in em (`.2em .55em`) in `lib/story/css.js`, and the same in `app/StoryDesigner.jsx`; at 1.5 with 12 px padding every box covered the bottom of the line above. Measured: 46 px type, 74 px boxes on 79 px lines.
