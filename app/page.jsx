@@ -826,6 +826,11 @@ export default function App() {
   // «To work on» (Farhad, Nov 11 2026: "whenever you see a news item worth working on, tick it or
   // label it, so I notice and work on it"): a mark the whole team sees, with the people it is for and
   // a note; they get a notification. Shown at once, saved through the workspace.
+  // The list's story button: the same job as the topic page's story form, with its defaults set.
+  const quickStory = useCallback((topic) => {
+    startJob("story", topic, { count: 1, notes: "", bg: STORY_QUICK_BG, template: "simple", shots: [1] });
+  }, [startJob]);
+
   const flagTopic = useCallback(async (topic, { on = true, to = [], note = "" } = {}) => {
     patchWs(topic, { flag: on ? { on: true, by_name: L("تو", "you"), to, to_names: [], note, at: Date.now() } : null });
     try {
@@ -1294,11 +1299,12 @@ export default function App() {
               onOpen={openTopic}
               onRetry={(t) => startJob("script", t, { topic: t })}
               onFlag={flagTopic}
+              onStory={quickStory}
             />
           ) : deckMode === "studio" ? (
             <StudioSection
               topics={studioTopics}
-              listProps={{ decisions, jobs: bg, ws, onApprove: approveTopic, onReject: rejectTopic, onRestore: restoreTopic, onOpen: openTopic, onRetry: (t) => startJob("script", t, { topic: t }), onFlag: flagTopic }}
+              listProps={{ decisions, jobs: bg, ws, onApprove: approveTopic, onReject: rejectTopic, onRestore: restoreTopic, onOpen: openTopic, onRetry: (t) => startJob("script", t, { topic: t }), onFlag: flagTopic, onStory: quickStory }}
               research={
                 <ResearchBox
                   defaultOpen
@@ -1329,6 +1335,7 @@ export default function App() {
               onOpen={openTopic}
               onRetry={(t) => startJob("script", t, { topic: t })}
               onFlag={flagTopic}
+              onStory={quickStory}
             />
           ) : (
             <>
@@ -1371,6 +1378,7 @@ export default function App() {
                   onOpen={openTopic}
                   onRetry={(t) => startJob("script", t, { topic: t })}
               onFlag={flagTopic}
+              onStory={quickStory}
                 />
               )}
             </>
@@ -1710,7 +1718,7 @@ function headlineOf(t) {
   return h.length > 220 ? h.slice(0, 217).trimEnd() + "…" : h;
 }
 
-function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRestore, onOpen, onRetry, onFlag = null, plain = false, memo = "list" }) {
+function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRestore, onOpen, onRetry, onFlag = null, onStory = null, plain = false, memo = "list" }) {
   const [filter, setFilter] = useKept(memo + ":filter", "all"); // all | pending | approved | rejected (archive) | flagged
   // a mark for the team (Farhad, Nov 11 2026), shared, unlike the pins kept on this device
   const flagOf = (t) => (ws[topicKey(t)] || {}).flag || null;
@@ -2075,6 +2083,29 @@ function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRe
                     <Flag size={15} aria-hidden fill={flagOf(t) ? "currentColor" : "none"} />
                   </button>
                 )}
+                {/* one tap, a story at once (Hamed, Dec 24 2026): the brand's dark green, one page, the simple
+                    template, the source screenshot on it; changed afterwards on the topic page as any story */}
+                {onStory && st !== "rejected" && (() => {
+                  const sj = (jobs[topicKey(t)] || {}).story;
+                  const busy = sj && sj.status === "running";
+                  const made = !!((((ws[topicKey(t)] || {}).materials) || {}).story);
+                  const tip = busy ? L("استوری در حال ساخته شدنه…", "The story is being made…") : L("ساخت استوری همین الان (سبز سوگیموتو، ۱ صفحه، قالب ساده)", "Make a story now (Sugimoto green, 1 page, simple template)");
+                  return (
+                    <button
+                      className="ui-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        if (made && !window.confirm(L("این موضوع استوری داره؛ یه استوری تازه جاش ساخته بشه؟", "This topic already has a story. Make a new one in its place?"))) return;
+                        onStory(t);
+                      }}
+                      aria-label={tip}
+                      title={tip}
+                      style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${busy || made ? alpha(STORY_QUICK_BG, 0.6) : C.line}`, background: busy || made ? alpha(STORY_QUICK_BG, 0.1) : "transparent", color: busy || made ? STORY_QUICK_BG : C.text3, display: "grid", placeItems: "center", cursor: busy ? "default" : "pointer", padding: 0 }}
+                    >
+                      {busy ? <span className="ui-pulse" aria-hidden>⏳</span> : <Smartphone size={15} aria-hidden />}
+                    </button>
+                  );
+                })()}
                 {st === "pending" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     {smallBtn(<Check size={16} aria-hidden />, () => onApprove(t), "primary", L("تأیید موضوع", "Approve topic"))}
@@ -2102,6 +2133,9 @@ function IdeasList({ topics, decisions, jobs, ws = {}, onApprove, onReject, onRe
     </div>
   );
 }
+
+// The dark green of the brand kit's logo (public/brand/kit), the quick story's background.
+const STORY_QUICK_BG = "#0b3d36";
 
 // The «to work on» mark (Farhad, Nov 11 2026): who marked it, for whom, and the note.
 const FLAG_RED = "#d92d20";

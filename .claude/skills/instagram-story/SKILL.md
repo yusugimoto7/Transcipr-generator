@@ -226,3 +226,4 @@ Nov 22 2026: **no call to action on a story, ever, unless Hamed asks for one** (
 - When the court's page does not carry the quote (the newsletter paraphrased, or the decision is not published yet), the newsletter's PDF is used, but only the quote's own paragraph, at most 15 lines (`pdfQuoteShot` with `paragraph: true`, `paragraphOf` in `lib/story/pdfshot.js`: rows joined while the gap is an ordinary line gap).
 - One screenshot per page, as before. `SHOT_VERSION` 5, so older shots are not reused.
 
+- **Quick story from the list (Hamed, Dec 24 2026):** a phone icon on every topic card in every list starts the `story` job with his defaults: 1 page, `simple`, screenshot on page 1, background the brand kit's dark green `#0b3d36` (`STORY_QUICK_BG` in `app/page.jsx`, sent as a hex like the colour wheel's). A topic that already has a story asks once before it is replaced. The form on the topic page keeps purple as its own default.
