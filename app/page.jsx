@@ -3580,6 +3580,30 @@ function UnreadShare({ topic, job, onJob, onOpen }) {
   );
 }
 
+// The government's own page that states the news (Hamed, Dec 25 2026: «Source of this news from ircc
+// website»; lib/official-source.js): above the report the card came from, with the sentence that states it.
+function OfficialSource({ gov }) {
+  const [open, setOpen] = useState(false);
+  const tint = "#0f766e";
+  return (
+    <div style={{ marginBottom: 16, padding: "10px 12px", borderRadius: 12, background: alpha(tint, 0.07), border: `1px solid ${alpha(tint, 0.35)}`, fontFamily: "'Geist', 'Vazirmatn', sans-serif" }}>
+      <div dir={uiDir()} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 800, color: tint, fontFamily: FA_FONT }}>
+        <Landmark size={14} aria-hidden /> {L("منبع رسمی این خبر", "Official source of this news")}
+      </div>
+      <a href={gov.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 4, color: C.text, fontWeight: 700, fontSize: 13.5, textDecoration: "none", wordBreak: "break-word" }}>
+        {gov.title || gov.host} <span style={{ color: tint, fontWeight: 600 }}>· {gov.host} ↗</span>
+      </a>
+      {gov.quote && <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.7, color: C.text, background: alpha("#ffe14d", 0.45), borderRadius: 6, padding: "2px 6px" }}>{gov.quote}</div>}
+      {gov.text && (
+        <button className="ui-btn" onClick={() => setOpen(!open)} aria-expanded={open} style={{ marginTop: 8, background: "transparent", border: `1px solid ${alpha(tint, 0.4)}`, color: tint, borderRadius: 10, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FA_FONT }}>
+          {open ? L("بستن متن صفحهٔ رسمی", "Hide the official page's text") : L("متن صفحهٔ رسمی", "The official page's text")}
+        </button>
+      )}
+      {open && <div style={{ marginTop: 8, fontSize: 13.5, lineHeight: 1.8, color: C.text, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{gov.text}</div>}
+    </div>
+  );
+}
+
 function OriginalText({ topic }) {
   const [state, setState] = useState({ loading: true });
   const [whole, setWhole] = useState(null); // null | { loading } | { text, title } | { error }
@@ -3647,6 +3671,7 @@ function OriginalText({ topic }) {
   }
   return (
     <div dir="ltr">
+      {state.official && <OfficialSource gov={state.official} />}
       {state.error ? (
         <div style={{ fontSize: 13, color: C.reject }}>{state.error}</div>
       ) : (

@@ -1,6 +1,7 @@
 import { fetchArticleText } from "../../../lib/news";
 import { getLexbaseItems, findLexbaseItem, getLexbaseIssueText } from "../../../lib/newsletter/lexbase";
-import { topicLink, socialPostText } from "../../../lib/grounding";
+import { topicLink, socialPostText, mainSourceText } from "../../../lib/grounding";
+import { officialOf, ensureOfficial } from "../../../lib/official-source";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,21 @@ function publicHttpUrl(u) {
 export async function POST(request) {
   const { topic, whole } = await request.json().catch(() => ({}));
   if (!topic) return Response.json({ error: "no topic" }, { status: 400 });
+  const res = await answer(topic, whole);
+  // The government's own page behind the news (lib/official-source.js), shown above the source. Not
+  // found yet: looked for in the background (it takes a search and a read), shown on the next open;
+  // every writing step looks for it too before it writes.
+  if (whole || topic.newsletter === "lexbase" || topic.image_text) return res;
+  const gov = await officialOf(topic).catch(() => null);
+  if (!gov) {
+    ensureOfficial(topic, () => mainSourceText(topic, { maxChars: 3000 })).catch(() => {});
+    return res;
+  }
+  const body = await res.json().catch(() => ({}));
+  return Response.json({ ...body, official: { url: gov.url, host: gov.host, title: gov.title || "", quote: gov.quote || "", text: gov.text } }, { status: res.status });
+}
+
+async function answer(topic, whole) {
 
   // A topic made from uploaded pictures: the word-for-word transcription.
   if (topic.image_text) {
