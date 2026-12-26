@@ -1,6 +1,6 @@
 import { Lfor } from "./lib/i18n";
 import { NextResponse } from "next/server";
-import { COOKIE, TICKET, TICKET_MINUTES, readSession, readTicket, sessionSecret } from "./lib/editing/session";
+import { COOKIE, TICKET, TICKET_MINUTES, SESSION_DAYS, readSession, readTicket, readStaleTicket, renewSession, sessionSecret } from "./lib/editing/session";
 import { sectionOf, isPublishing, homeOf, SECTION_NAMES } from "./lib/editing/access";
 import { worthLogging } from "./lib/activity-filter";
 
@@ -20,9 +20,13 @@ async function ticketFor(req, uid) {
   // Straight to this server, not through the public address: no TLS redirect can drop the cookie.
   const base = process.env.PORT ? `http://127.0.0.1:${process.env.PORT}` : req.nextUrl.origin;
   const res = await fetch(base + "/api/editing/auth/ticket", { headers: { cookie: req.headers.get("cookie") || "" }, cache: "no-store" }).catch(() => null);
-  if (!res || !res.ok) return null;
-  const d = await res.json().catch(() => null);
-  return d && Array.isArray(d.ax) ? { ax: d.ax, set: d.ticket } : null;
+  if (res && res.status === 401) return null; // the account really is closed, or the password changed
+  const d = res && res.ok ? await res.json().catch(() => null) : null;
+  if (d && Array.isArray(d.ax)) return { ax: d.ax, set: d.ticket };
+  // The server could not say (a restart after a deploy, GitHub busy): this is no reason to sign anyone
+  // out. The last ticket's access stands until the next renewal; with none, the page asks to retry.
+  const stale = await readStaleTicket(req.cookies.get(TICKET)?.value, uid);
+  return stale ? { ax: stale, set: "" } : { busy: true };
 }
 
 // The activity log (lib/activity.js): an action or a page a signed-in person opened is handed to
@@ -60,14 +64,25 @@ export async function middleware(req, event) {
   };
   const s = await readSession(req.cookies.get(COOKIE)?.value);
   if (!s || s.t) return signIn();
+  // renewed once a day while used, so a person who keeps using the app is never signed out
+  const renewed = await renewSession(s).catch(() => "");
+  const keep = (res) => {
+    if (renewed) res.cookies.set(COOKIE, renewed, { path: "/", httpOnly: true, sameSite: "lax", maxAge: SESSION_DAYS * 86400, secure: process.env.NODE_ENV === "production" });
+    return res;
+  };
   if (s.mc && !api && pathname !== "/editing/password") return NextResponse.redirect(new URL("/editing/password", req.url));
   if (section === "any") {
     logActivity(req, event, s.uid);
-    return NextResponse.next();
+    return keep(NextResponse.next());
   }
 
   const t = await ticketFor(req, s.uid);
   if (!t) return signIn();
+  if (t.busy) {
+    if (api) return NextResponse.json({ error: Lfor(req)("سرور یه لحظه جواب نداد؛ دوباره امتحان کن", "the server did not answer for a moment; try again") }, { status: 503 });
+    const msg = Lfor(req)("سرور در حال راه‌اندازیه، چند ثانیه دیگه خودش باز می‌شه…", "The server is starting, this page opens again in a few seconds…");
+    return new NextResponse(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="4"><body style="font-family:sans-serif;padding:40px;text-align:center">${msg}</body>`, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "4" } });
+  }
   const need = section;
   // The page is told the section's key and names it in the viewer's language (/no-access).
   const deny = (what) => {
@@ -86,9 +101,11 @@ export async function middleware(req, event) {
   }
   if (t.set) {
     const secure = process.env.NODE_ENV === "production";
-    res.cookies.set(TICKET, t.set, { path: "/", httpOnly: true, sameSite: "lax", maxAge: TICKET_MINUTES * 60, secure });
+    // kept by the browser as long as the session, so a stale one is there when a renewal fails; it is
+    // still renewed every few minutes, by the time signed inside it
+    res.cookies.set(TICKET, t.set, { path: "/", httpOnly: true, sameSite: "lax", maxAge: SESSION_DAYS * 86400, secure });
   }
-  return res;
+  return keep(res);
 }
 
 // Public static files (logo, fonts, the icons, the app manifest and the notification worker) load
