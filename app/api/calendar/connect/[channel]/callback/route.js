@@ -11,7 +11,7 @@ const SIGN_IN = { tiktok, youtube };
 
 export async function GET(request, { params }) {
   const g = await guard(request, { admin: true });
-  const back = (msg) => Response.redirect(`${appUrl(request)}/calendar?connected=${encodeURIComponent(msg)}`, 302);
+  const back = (msg) => Response.redirect(`${appUrl(request)}/settings?connected=${encodeURIComponent(msg)}#connections`, 302);
   if (g.res) return back("sign in as the admin first");
   const a = SIGN_IN[params.channel];
   const q = new URL(request.url).searchParams;

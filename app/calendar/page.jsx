@@ -1445,127 +1445,6 @@ function ArchivePanel({ board, onRestored, onClose }) {
   );
 }
 
-// A new access token for one Instagram page, pasted here instead of in Render (Dec 15 2026: Meta cut
-// @sugimoto.visa's session after a password change and every post to it failed). The server checks it
-// opens that very page before keeping it (/api/calendar/instagram-token).
-function IgTokenForm({ s = {} }) {
-  const [open, setOpen] = useState(false);
-  const [page, setPage] = useState("alt");
-  const [token, setToken] = useState("");
-  const [state, setState] = useState(null); // null | { busy } | { ok } | { error }
-  const save = async () => {
-    setState({ busy: true });
-    try {
-      const d = await calApi("/instagram-token", { method: "POST", body: { page, token } });
-      setState({ ok: L(`وصل شد: @${d.username}. پست‌های ناموفق رو با «دوباره امتحان کن» بفرست.`, `Connected: @${d.username}. Send the failed posts again with «Try again».`) });
-      setToken("");
-    } catch (e) {
-      setState({ error: String(e.message || e) });
-    }
-  };
-  // Sign in with Instagram (Dec 19 2026: Meta's token pop-up stayed blank in Safari).
-  const signIn = (
-    <div dir={uiDir()} style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
-      {s.login ? (
-        <>
-          <span className={c.muted}>{L("ورود با اینستاگرام: پیج رو انتخاب کن، با همون پیج وارد شو، توکن خودش ذخیره می‌شه.", "Sign in with Instagram: pick the page, sign in as that page, and its token is saved by itself.")}</span>
-          <div className={c.bar}>
-            <select className={c.select} value={page} onChange={(e) => setPage(e.target.value)}>
-              {Object.entries(IG_ACCOUNTS).map(([k, h]) => (
-                <option key={k} value={k}>{h}</option>
-              ))}
-            </select>
-            <a className={`${c.btn} ${c.primary}`} href={`/api/calendar/connect/instagram?page=${page}`}>{L("ورود با اینستاگرام", "Sign in with Instagram")}</a>
-          </div>
-        </>
-      ) : (
-        <span className={c.muted}>{L("برای «ورود با اینستاگرام» (بدون پنجرهٔ متا): IG_APP_ID و IG_APP_SECRET رو در Render بذار. هر دو بالای صفحهٔ «API setup with Instagram login» در داشبورد اپ هستن.", "For «Sign in with Instagram» (no Meta pop-up): set IG_APP_ID and IG_APP_SECRET on Render. Both are at the top of «API setup with Instagram login» in the app's dashboard.")}</span>
-      )}
-      {s.login_redirect && (
-        <span className={c.muted} style={{ wordBreak: "break-all" }}>
-          {L("این نشانی باید در «Set up Instagram business login» ← OAuth redirect URIs ثبت باشه: ", "Register this address under «Set up Instagram business login» → OAuth redirect URIs: ")}
-          <code dir="ltr" style={{ userSelect: "all", color: "var(--text)" }}>{s.login_redirect}</code>
-        </span>
-      )}
-    </div>
-  );
-  if (!open) {
-    return (
-      <div>
-        {signIn}
-        <button className={c.btn} style={{ marginTop: 6 }} onClick={() => setOpen(true)}>{L("گذاشتن توکن تازه برای یک پیج", "Paste a new token for a page")}</button>
-      </div>
-    );
-  }
-  return (
-    <div dir={uiDir()} style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
-      <span className={c.muted}>
-        {L("وقتی اینستاگرام اتصال یک پیج رو قطع کرده (مثلاً بعد از عوض شدن رمز): در developers.facebook.com اپ رو باز کن ← Instagram ← API setup with Instagram login ← Generate access tokens، با همون پیج وارد شو، توکن رو کپی کن و اینجا بذار.",
-          "When Instagram has cut a page's connection (for example after a password change): open the app at developers.facebook.com → Instagram → API setup with Instagram login → Generate access tokens, sign in as that page, copy the token and paste it here.")}
-      </span>
-      <select className={c.select} value={page} onChange={(e) => setPage(e.target.value)}>
-        {Object.entries(IG_ACCOUNTS).map(([k, h]) => (
-          <option key={k} value={k}>{h} · {L(...IG_ACCOUNT_NOTES[k])}</option>
-        ))}
-      </select>
-      <textarea className={c.textarea} data-no-voice rows={3} dir="ltr" value={token} onChange={(e) => setToken(e.target.value)} placeholder={L("توکن دسترسی", "Access token")} style={{ fontFamily: "monospace", fontSize: 12 }} />
-      <div className={c.bar}>
-        <button className={`${c.btn} ${c.primary}`} disabled={!token.trim() || (state && state.busy)} onClick={save}>
-          {state && state.busy ? L("در حال بررسی…", "Checking…") : L("بررسی و ذخیره", "Check and save")}
-        </button>
-        <button className={`${c.btn} ${c.ghost}`} onClick={() => (setOpen(false), setState(null))}>{L("بستن", "Close")}</button>
-      </div>
-      {state && state.ok && <span className={c.ok} style={{ padding: "4px 8px", borderRadius: 6 }}>{state.ok}</span>}
-      {state && state.error && <span style={{ color: "#b42318" }}>{state.error}</span>}
-    </div>
-  );
-}
-
-function ChannelsPanel({ channels, settings, onClose }) {
-  return (
-    <div className={c.modalBg} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={c.modal} style={{ width: "min(640px, 100%)" }}>
-        <div className={c.bar}>
-          <strong className={c.grow}>{L("کانال‌های انتشار", "Publishing channels")}</strong>
-          <button className={`${c.btn} ${c.ghost}`} onClick={onClose} aria-label={L("بستن", "Close")}>
-            ✕
-          </button>
-        </div>
-        {settings.dry_run && <div className={c.note} dir={uiDir()}>{L("حالت آزمایشی روشنه: انتشار فقط وانمود می‌کنه (CALENDAR_DRY_RUN). وضعیت زیر وضعیت واقعیه.", "Test mode is on: publishing only pretends (CALENDAR_DRY_RUN). The state below is the real one.")}</div>}
-        {!settings.platform_posting ? (
-          <div className={c.note} dir={uiDir()}>{L("فعلاً پست کردن در شبکه‌ها خاموشه. پست آماده با دانلود یا Google Drive از برنامه بیرون می‌ره. بعد از آزمایش اطلاعات ورود زیر، با CALENDAR_PLATFORM_POSTING روشن می‌شه.", "Posting to the networks is switched off for now. A finished post leaves the app by download or Google Drive. Posting is turned on with CALENDAR_PLATFORM_POSTING after the credentials below are tested.")}</div>
-        ) : (
-          !settings.autopublish && <div className={c.muted} dir={uiDir()}>{L("ساعت انتشار خاموشه (CALENDAR_AUTOPUBLISH): کارت‌های تأییدشده فقط با «انتشار همین الان» منتشر می‌شن.", "The publishing clock is off (CALENDAR_AUTOPUBLISH): approved cards go out only with “Publish now”.")}</div>
-        )}
-        {CH.map(([k]) => {
-          const s = channels[k] || {};
-          const name = netName(k);
-          return (
-            <div key={k} className={c.channel}>
-              <div className={c.bar}>
-                <b className={c.grow}>{name}</b>
-                <span className={`${c.badge} ${s.connected ? c.ok : c.warn}`}>{s.connected ? L("وصل", "connected") : L("وصل نیست", "not connected")}</span>
-                {s.connect && (
-                  <a className={c.btn} href={`/api/calendar/connect/${k}`}>
-                    {s.connected ? L("اتصال دوباره", "Reconnect") : L("اتصال", "Connect")}
-                  </a>
-                )}
-              </div>
-              <span className={c.muted}>{s.detail}</span>
-              {k === "instagram" && <IgTokenForm s={s} />}
-              {s.redirect && !s.connected && (
-                <span className={c.muted} style={{ wordBreak: "break-all" }} dir={uiDir()}>
-                  {L(`نشانی بازگشت که باید دقیقاً همین‌طور در تنظیمات توسعه‌دهندهٔ ${name} ثبت بشه: `, `Return address to register in the ${name} developer settings, exactly: `)}<code dir="ltr" style={{ userSelect: "all", color: "var(--text)" }}>{s.redirect}</code>
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function BoardSettings({ board, onSave, onClose }) {
   const [lists, setLists] = useState(board.lists.map((l) => ({ ...l })));
   const [labels, setLabels] = useState(board.labels.map((l) => ({ ...l })));
@@ -1817,7 +1696,7 @@ function Calendar({ user }) {
     ? LIST_TABS.map(([k, label]) => ({ key: "list-" + k, label: L(label), n: counts[k], onClick: () => setView("list-" + k) }))
     : [
         { key: "source", label: L("از یک موضوع یا ویدیو", "From a topic or video"), onClick: () => setPanel("source") },
-        { key: "channels", label: L("کانال‌ها", "Channels"), onClick: () => setPanel("channels") },
+        { key: "channels", label: L("کانال‌ها", "Channels"), onClick: () => (window.location.href = "/settings#connections") },
         { key: "archive", label: L("کارت‌های بایگانی‌شده", "Archived cards"), onClick: () => setPanel("archive") },
         ...(admin ? [{ key: "settings", label: L("لیست‌ها و برچسب‌ها", "Lists and labels"), onClick: () => setPanel("settings") }] : []),
       ];
@@ -1915,7 +1794,7 @@ function Calendar({ user }) {
           <span className={p.navLabel}>{L("از یک موضوع یا ویدیو", "From a topic or video")}</span>
         </button>
         <div className={p.navHead}>{L("تنظیمات", "Settings")}</div>
-        <button className={p.nav} onClick={() => setPanel("channels")} disabled={!ready}>
+        <button className={p.nav} onClick={() => (window.location.href = "/settings#connections")}>
           <Radio size={16} className={p.navIcon} aria-hidden />
           <span className={p.navLabel}>{L("کانال‌ها", "Channels")}</span>
         </button>
@@ -2049,7 +1928,6 @@ function Calendar({ user }) {
         />
       )}
       {panel === "source" && planBoard && <SourcePicker sources={sources} admin={admin} onPick={fromSource} onClose={() => setPanel("")} />}
-      {panel === "channels" && first && <ChannelsPanel channels={first.channels} settings={first.settings} onClose={() => setPanel("")} />}
       {panel === "archive" && planBoard && <ArchivePanel board={planBoard.board} onRestored={load} onClose={() => setPanel("")} />}
       {panel === "settings" && planBoard && (
         <BoardSettings board={planBoard.board} onSave={async (body) => {
