@@ -195,9 +195,10 @@ function Connections() {
         {!ig.login && <span className={s.muted} style={{ fontSize: 12.5 }}>{L("برای «ورود با اینستاگرام» IG_APP_ID و IG_APP_SECRET باید روی Render باشن.", "«Sign in with Instagram» needs IG_APP_ID and IG_APP_SECRET on Render.")}</span>}
         {paste && <TokenPaste onSaved={load} />}
       </section>
+      <YouTubeCard c={d.channels.youtube || {}} />
       <section className={s.card} style={{ gap: 4 }}>
         <h2 className={s.h2}>{L("شبکه‌های دیگه", "Other networks")}</h2>
-        {["tiktok", "youtube", "x", "linkedin"].map((k) => {
+        {["tiktok", "x", "linkedin"].map((k) => {
           const c = d.channels[k] || {};
           return (
             <NetRow key={k} net={k} name={NET_NAMES[k]} sub={c.connected ? c.detail : c.connect ? L("هنوز وصل نشده", "not connected yet") : L("کلیدها روی Render نیست", "no keys on Render")} state={c.connected ? "ok" : "off"}>
@@ -217,6 +218,52 @@ function Connections() {
         })}
       </section>
     </>
+  );
+}
+
+// YouTube (Hamed, Dec 27 2026: «روی اتصال یوتیوب به کانتنت کلندر کار کن»): one channel, signed in
+// with Google. The state is Google's own answer (channels/youtube.js), and the one-time setup in
+// Google Cloud is written out here, because only Hamed can do it in his Google account.
+const Path = ({ children }) => <bdi dir="ltr" style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink, #1f2a30)", marginTop: 2 }}>{children}</bdi>;
+
+function YouTubeCard({ c }) {
+  const st = c.state || (c.keys === false ? "nokeys" : "missing");
+  const state = c.connected ? "ok" : st === "refused" || st === "nochannel" ? "bad" : "off";
+  const sub = [
+    c.connected && c.handle && "\u2066" + c.handle + "\u2069",
+    c.connected && c.since && L(`وصل از ${day(c.since)}`, `connected ${day(c.since)}`),
+    st === "nokeys" && L("اول باید یک بار در Google Cloud راه‌اندازی بشه (پایین).", "Set it up once in Google Cloud first (below)."),
+    st === "missing" && L("هنوز وصل نشده", "not connected yet"),
+    st === "refused" && L("گوگل اتصال رو تموم کرده؛ دوباره وصل کن", "Google ended the connection; connect again"),
+    st === "nochannel" && L("این حساب گوگل کانال یوتیوب نداره", "this Google account has no YouTube channel"),
+    st === "error" && c.error && L(`آخرین بررسی جواب نداد: ${c.error}`, `last check failed: ${c.error}`),
+  ].filter(Boolean).join(" · ");
+  return (
+    <section className={s.card} style={{ gap: 4 }}>
+      <h2 className={s.h2}>YouTube</h2>
+      <NetRow net="youtube" name={c.connected ? c.channel : "YouTube"} sub={sub} state={state}>
+        {c.keys !== false && (
+          <Button asChild size="sm" variant={c.connected ? "outline" : "default"}>
+            <a href="/api/calendar/connect/youtube">{c.connected ? L("اتصال دوباره", "Reconnect") : L("ورود با گوگل", "Sign in with Google")}</a>
+          </Button>
+        )}
+      </NetRow>
+      <span className={s.muted} style={{ fontSize: 12.5 }}>
+        {L("ویدیوی عمودی زیر ۳ دقیقه Short می‌شه. تا گوگل برنامه رو بررسی نکرده، ویدیوها خصوصی آپلود می‌شن و باید در YouTube Studio عمومی‌شون کنی.", "A vertical video under 3 minutes becomes a Short. Until Google has reviewed the app, uploads are private; make them public in YouTube Studio.")}
+      </span>
+      <details className={s.muted} style={{ fontSize: 12.5 }} open={st === "nokeys"}>
+        <summary style={{ cursor: "pointer" }}>{L("راه‌اندازی در Google Cloud (یک بار)", "Setup in Google Cloud (once)")}</summary>
+        <ol style={{ margin: "6px 0", paddingInlineStart: 20, display: "grid", gap: 6 }}>
+          <li>{L("در console.cloud.google.com یک پروژه انتخاب کن (پروژهٔ n8n هم می‌شه)، بعد:", "At console.cloud.google.com pick a project (the n8n one will do), then:")}<Path>APIs & Services → Library → YouTube Data API v3 → Enable</Path></li>
+          <li>{L("صفحهٔ رضایت: نوع External، اسم برنامه و ایمیل، بعد Publish app تا «In production» بشه. در حالت Testing گوگل هر ۷ روز اتصال رو قطع می‌کنه.", "Consent screen: External, app name and email, then Publish app so it is «In production». In Testing, Google ends the sign-in every 7 days.")}<Path>Google Auth Platform → Audience → Publish app</Path></li>
+          <li>{L("یک Client از نوع Web application بساز و این نشانی رو در Authorized redirect URIs بذار:", "Create a Web application client and add this address under Authorized redirect URIs:")}<Path>Google Auth Platform → Clients → Create client → Web application</Path>
+            {c.redirect && <code dir="ltr" style={{ display: "block", userSelect: "all", wordBreak: "break-all", marginTop: 4, padding: "4px 6px", background: "var(--surface-2, #f3f5f6)", borderRadius: 6 }}>{c.redirect}</code>}
+          </li>
+          <li>{L("Client ID و Client secret رو در Render بذار (توی چت نفرست):", "Put the Client ID and Client secret on Render (never in a chat):")}<Path>YOUTUBE_CLIENT_ID · YOUTUBE_CLIENT_SECRET</Path></li>
+          <li>{L("بعد از راه‌اندازی دوبارهٔ سرور، همین‌جا «ورود با گوگل» رو بزن و حساب صاحب کانال (یا brand account کانال) رو انتخاب کن. اگه گوگل گفت برنامه تأیید نشده:", "Once the server has restarted, press «Sign in with Google» here and choose the account that owns the channel (or the channel's brand account). If Google says the app is unverified:")}<Path>Advanced → Go to … (unsafe) → Continue</Path></li>
+        </ol>
+      </details>
+    </section>
   );
 }
 
