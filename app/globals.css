@@ -171,6 +171,13 @@ header.ui-glass {
   }
 }
 
+.ui-fade-out {
+  animation: ui-fade-away 0.45s ease both;
+  pointer-events: none;
+}
+@keyframes ui-fade-away {
+  to { opacity: 0; transform: translateY(-6px); }
+}
 .ui-fade {
   animation: ui-fade-up 0.28s ease both;
 }

@@ -1179,23 +1179,28 @@ export default function App() {
     for (const kind of ["script", "article", "carousel", "story", "video"]) {
       const j = bg[key][kind];
       if (!j || !j.topic) continue;
-      if (dismissed[key + ":" + kind] && j.status !== "running") continue;
+      if (dismissed[noticeId(j)]) continue;
       if (view === "script" && key === svKey) continue; // that one is on screen already
       if (view === "deck" && kind === "script") continue; // its row shows it
       bgRows.push(j);
     }
   }
 
-  // A finished notice clears itself after 10 seconds (the team: they piled
-  // up). A running one stays until it ends, and a failed one stays so its
-  // retry is not missed; both can still be closed by hand.
+  // Every notice shows for a few seconds and fades out by itself (Hamed, Dec 27 2026: «نوتیف که میاد باید
+  // سریع fade out شه»; a running one stayed on screen until its work ended and six stories covered half the
+  // screen). The work goes on: the card's own row and the topic page show it running, and the finished or
+  // failed job is told in the bell (notifyJob in lib/jobs.js). Each state shows once: started, then
+  // ready or failed; a failed one stays a little longer so its Retry can be seen.
   const autoClear = useRef(new Set());
+  const [leaving, setLeaving] = useState({});
   useEffect(() => {
     for (const j of bgRows) {
-      const id = j.key + ":" + j.kind + ":" + (j.id || j.startedAt);
-      if (j.status !== "done" || autoClear.current.has(id)) continue;
+      const id = noticeId(j);
+      if (autoClear.current.has(id)) continue;
       autoClear.current.add(id);
-      setTimeout(() => setDismissed((d) => ({ ...d, [j.key + ":" + j.kind]: true })), 10000);
+      const ms = j.status === "error" ? 7000 : j.status === "running" ? 3500 : 4500;
+      setTimeout(() => setLeaving((l) => ({ ...l, [id]: true })), ms);
+      setTimeout(() => setDismissed((d) => ({ ...d, [id]: true })), ms + 450);
     }
   });
 
@@ -1274,12 +1279,12 @@ export default function App() {
       <JobsBar
         width={colMax}
         rows={bgRows}
+        leaving={leaving}
         onOpen={(j) => {
-          // A running job's notice stays until it ends; the topic page shows its progress meanwhile.
-          if (j.status !== "running") setDismissed((d) => ({ ...d, [j.key + ":" + j.kind]: true }));
+          setDismissed((d) => ({ ...d, [noticeId(j)]: true }));
           openTopic(j.topic);
         }}
-        onDismiss={(j) => setDismissed((d) => ({ ...d, [j.key + ":" + j.kind]: true }))}
+        onDismiss={(j) => setDismissed((d) => ({ ...d, [noticeId(j)]: true }))}
         onRetry={(j) => startJob(j.kind, j.topic, { topic: j.topic, ...(j.extra || {}) })}
       />
 
@@ -3043,7 +3048,12 @@ function ResearchBox({ job, onStart, onOpen, onAdd, defaultOpen = false }) {
 
 // Work that is running (or just finished) on the server for topics you have
 // already moved on from. Tapping a notice anywhere opens its topic, whatever the job's state.
-function JobsBar({ rows, onOpen, onDismiss, onRetry, width = 460 }) {
+// one notice per job and state: a new job of the same kind, or the same job finishing, shows again
+function noticeId(j) {
+  return [j.key, j.kind, j.id || j.startedAt || "", j.status].join(":");
+}
+
+function JobsBar({ rows, onOpen, onDismiss, onRetry, leaving = {}, width = 460 }) {
   if (!rows.length) return null;
   const KINDS = { script: ["اسکریپت", "script"], article: ["مقاله", "article"], carousel: ["کاروسل", "carousel"], story: ["استوری", "story"], video: ["ویدیو انگلیسی", "English video"] };
   // Any kind without a name of its own still reads as a sentence, never "undefined".
@@ -3063,14 +3073,14 @@ function JobsBar({ rows, onOpen, onDismiss, onRetry, width = 460 }) {
         const writing = j.kind === "script" && running && j.result && (j.result.fa || j.result.en);
         return (
           <div
-            key={j.key + ":" + j.kind}
+            key={noticeId(j)}
             dir={uiDir()}
             role="button"
             tabIndex={0}
             onClick={() => onOpen(j)}
             onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(j))}
             title={L("باز کردن این موضوع", "Open this topic")}
-            className={"ui-glass ui-fade" + (running ? " ui-progress" : "")}
+            className={"ui-glass " + (leaving[noticeId(j)] ? "ui-fade-out" : "ui-fade") + (running ? " ui-progress" : "")}
             style={{
               cursor: "pointer",
               display: "flex", alignItems: "center", gap: 10, padding: "9px 10px 9px 12px", borderRadius: 14,
@@ -3104,7 +3114,7 @@ function JobsBar({ rows, onOpen, onDismiss, onRetry, width = 460 }) {
                 {L("دوباره", "Retry")}
               </button>
             )}
-            {!running && (
+            {(
               <button className="ui-btn" onClick={stop(() => onDismiss(j))} aria-label={L("بستن", "Close")} style={{ background: "transparent", color: C.text3, border: "none", fontSize: 18, cursor: "pointer", padding: "2px 4px", lineHeight: 1 }}>
                 ×
               </button>
