@@ -32,7 +32,7 @@ const toLocal = (iso) => {
 };
 const blank = () => ({
   title: "", caption: "", media: { kind: "none", url: "" }, publish_at: null,
-  channels: Object.fromEntries(NETWORKS.map((n) => [n.key, { on: false, custom: false, caption: "", ...(n.key === "instagram" ? { format: "reel" } : {}), ...(n.key === "youtube" ? { title: "" } : {}) }])),
+  channels: Object.fromEntries(NETWORKS.map((n) => [n.key, { on: false, custom: false, caption: "", ...(n.key === "instagram" ? { format: "reel" } : {}), ...(n.key === "youtube" ? { title: "", privacy: "private" } : {}) }])),
 });
 
 // Soft tint with dark text, the same as the board's badges.
@@ -293,6 +293,13 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                     </select>
                   )}
                   {tab === "youtube" && <input id="cmp-yttitle" className={`${c.input} ${c.grow}`} dir="auto" placeholder={L("عنوان YouTube", "YouTube title")} value={editing.title || ""} disabled={locked} onChange={(e) => setCh("youtube", { title: e.target.value })} />}
+                  {tab === "youtube" && (
+                    <select id="cmp-ytprivacy" className={c.select} value={editing.privacy || "private"} disabled={locked} onChange={(e) => setCh("youtube", { privacy: e.target.value })}>
+                      <option value="private">{L("خصوصی (فقط خودم)", "Private (only me)")}</option>
+                      <option value="unlisted">{L("فقط با لینک", "Unlisted (link only)")}</option>
+                      <option value="public">{L("عمومی", "Public")}</option>
+                    </select>
+                  )}
                 </div>
               )}
               <div className={c.editor}>
