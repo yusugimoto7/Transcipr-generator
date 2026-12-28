@@ -49,7 +49,11 @@ function voiceFilter(v, g, rb) {
     return g.pitch ? `aresample=48000,asetrate=${(48000 * v).toFixed(3)},aresample=48000` : tempoChain(v);
   }
   const ratio = (g.pitch ? v : 1) * 2 ** (g.shift / 12);
-  if (rb) return `rubberband=tempo=${v.toFixed(6)}:pitch=${ratio.toFixed(6)}:formant=${g.formant ? "preserved" : "shifted"}:pitchq=quality`;
+  if (rb) {
+    const q = { low: "speed", medium: "consistency", high: "quality" }[g.prec] || "quality";
+    return `rubberband=tempo=${v.toFixed(6)}:pitch=${ratio.toFixed(6)}:formant=${g.formant ? "preserved" : "shifted"}:pitchq=${q}`
+      + (g.auto ? "" : `:window=${g.window}:transients=${g.transients}`);
+  }
   return `aresample=48000,asetrate=${(48000 * ratio).toFixed(3)},aresample=48000,${tempoChain(v / ratio)}`;
 }
 
@@ -64,7 +68,9 @@ export async function GET(request, { params }) {
     const to = Number(q.get("to")) || 0;
     const speed = Math.max(0.1, Math.min(100, Number(q.get("speed")) || 1));
     if (!(to > from)) return json({ error: "no clip to play" }, 400);
-    const voice = voiceOf({ pitch: q.get("pitch") === "1", shift: q.get("shift"), formant: q.get("formant") !== "0" });
+    const custom = q.get("window") || q.get("transients");
+    const voice = voiceOf({ pitch: q.get("pitch") === "1", shift: q.get("shift"), formant: q.get("formant") !== "0", prec: q.get("prec"),
+      auto: !custom, window: q.get("window"), transients: q.get("transients") });
     const len = Math.min(to - from, MAX_OUT_S * speed);
     const url = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
     const af = voiceFilter(speed, voice, await hasRubberband());

@@ -125,6 +125,20 @@
 .he .psrow b{flex:0 0 34px;text-align:center;font:600 13px var(--mono)}
 .he .pshift .chk{margin:8px 0;font-size:13px}
 .he .pshift .prow{margin-top:8px}
+.he .pshift .psh select{flex:0 0 auto;max-width:44%;background:#24272c;color:var(--fg);border:1px solid #3a3e45;border-radius:8px;padding:5px 6px;font-size:12px}
+.he .pshift .pson{display:flex;align-items:center;cursor:pointer}
+.he .pshift .pson input{position:absolute;opacity:0;pointer-events:none}
+.he .pshift .pson span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid #5d626a;color:#5d626a;font-size:14px}
+.he .pshift .pson input:checked + span{border-color:var(--accent);color:var(--accent)}
+.he .pshift .pson input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.he .pshift.off .psbody{opacity:.4}
+.he .pshift h4{margin:12px 0 4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.he .psrow .ratio{flex:1;text-align:left;font:600 13px var(--mono)}
+.he .seg3{display:flex;gap:4px;margin:4px 0 6px}
+.he .seg3 .pill{flex:1;min-width:0;height:auto;min-height:34px;padding:6px 4px;font-size:12px;white-space:normal;line-height:1.2}
+.he .seg3 .pill.on{background:var(--accent);color:#06292d;border-color:var(--accent)}
+.he .psset.dim{opacity:.45}
+.he .psset .psrow span{flex:1}
 .he .spsl{position:relative;padding-top:4px}
 .he .spsl .bubble{position:absolute;top:-22px;transform:translateX(-50%);font:600 14px var(--mono)}
 .he .spsl input{width:100%;margin:0;height:28px;background:transparent;-webkit-appearance:none;appearance:none;position:relative;z-index:1;cursor:pointer}

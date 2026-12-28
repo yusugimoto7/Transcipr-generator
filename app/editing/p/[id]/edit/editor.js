@@ -238,7 +238,7 @@ export function mountEditor(host, opts) {
   // the edit saved last time, over the automatic cut it started from
   async function openDraft(d) {
     if (d.subs && typeof d.subs === "object") for (const [k, x] of Object.entries(d.subs)) if (subLines.some((l) => l.n === +k)) subEdits[+k] = String(x);
-    const keep = (d.segs || []).map((x) => ({ id: nextId++, in: clamp(+x.in, 0, dur), out: clamp(+x.out, 0, dur), speed: clamp(+x.speed || 1, 0.1, 100), pitch: !!x.pitch, shift: clamp(+x.shift || 0, -12, 12), formant: x.formant !== false })).filter((x) => x.out - x.in >= MIN / 2);
+    const keep = (d.segs || []).map((x) => ({ id: nextId++, in: clamp(+x.in, 0, dur), out: clamp(+x.out, 0, dur), speed: clamp(+x.speed || 1, 0.1, 100), ...voiceOf(x) })).filter((x) => x.out - x.in >= MIN / 2);
     if (!keep.length) return;
     segs = keep;
     const pics = [];
@@ -256,6 +256,19 @@ export function mountEditor(host, opts) {
   const mmss = (x) => { x = Math.max(0, x); const m = Math.floor(x / 60), s = Math.floor(x % 60); return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0"); };
   const exact = (x) => { const m = Math.floor(x / 60), s = x - m * 60; return m + ":" + s.toFixed(3).padStart(6, "0"); };
   // two decimals under 10x, so 1.01x reads as itself (Hamed, 28 Dec 2026: «i need to apply 1.01 means 0.01 jumps»)
+  // A clip's voice, one shape for the clip, the draft and the cut list (`voiceOf` in lib/editing/projects.js is the same).
+  // Drafts and versions made before the presets stored only `shift` (semitones with cents as hundredths, on).
+  const pick3 = (v, list, d) => (list.includes(v) ? v : d);
+  function voiceOf(x) {
+    const old = x.semi === undefined && x.cent === undefined, sh = +x.shift || 0;
+    const semi = clamp(Math.round(old ? sh : +x.semi || 0), -12, 12), cent = clamp(Math.round(old ? (sh - Math.round(sh)) * 100 : +x.cent || 0), -100, 100);
+    const ps = x.ps === undefined ? true : !!x.ps, auto = x.auto === undefined ? true : !!x.auto;
+    const win = auto ? "standard" : pick3(x.win || x.window, ["short", "standard", "long"], "standard");
+    const trans = auto ? "crisp" : pick3(x.trans || x.transients, ["crisp", "mixed", "smooth"], "crisp");
+    return { pitch: !!x.pitch, ps, semi, cent, shift: ps ? Math.round((semi + cent / 100) * 100) / 100 : 0, formant: x.formant !== false,
+      prec: pick3(x.prec, ["low", "medium", "high"], "high"), auto, win, trans, window: win, transients: trans };
+  }
+  const shiftOf = (s) => voiceOf(s).shift;
   const fmtX = (x) => (x < 10 ? String(+x.toFixed(2)) : Math.round(x)) + "x";
   let toastT;
   function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2200); }
@@ -319,7 +332,7 @@ export function mountEditor(host, opts) {
       const w = len(s) * pps;
       h += `<div class="seg${isSel("seg", s.id) ? " sel" : ""}" data-id="${s.id}" style="left:${a * pps}px;width:${w}px">`
         + `<div class="tiles">${tilesFor(s, w)}</div><span class="badge">${len(s).toFixed(1)}s</span>`
-        + (s.speed !== 1 || s.shift ? `<span class="spd">${s.speed !== 1 ? fmtX(s.speed) : ""}${s.shift ? " ♪" : ""}</span>` : "")
+        + (s.speed !== 1 || shiftOf(s) ? `<span class="spd">${s.speed !== 1 ? fmtX(s.speed) : ""}${shiftOf(s) ? " ♪" : ""}</span>` : "")
         + `<div class="handle l" data-h="l"></div><div class="handle r" data-h="r"></div></div>`;
       if (i > 0) h += `<i class="join" style="left:${a * pps}px"></i>`;
       a += len(s);
@@ -445,19 +458,45 @@ export function mountEditor(host, opts) {
       + pitchHTML(s) + `</div>`;
   }
   // Premiere's Pitch Shifter for the clip's voice (Hamed, 28 Dec 2026: «pitch shifter options of voice like what we have
-  // in premiere to apply on voice when we have higher speed»): semitones and cents, formants kept or not. The browser's
-  // player cannot shift pitch by itself, so «Play sample» has the server make the clip's sound with the same filter the
-  // version is rendered with (english-sugimotovisa hand_edit.py `voice_filter`).
-  const semiOf = (x) => Math.round(x || 0), centOf = (x) => Math.round(((x || 0) - Math.round(x || 0)) * 100);
+  // in premiere to apply on voice when we have higher speed», then a screenshot of Premiere's panel: «i need something
+  // like this»): on/off, presets, Pitch Transpose (semitones, cents, ratio), Precision, Pitch Settings with «Use
+  // appropriate default settings». Premiere's Splicing Frequency and Overlapping belong to its own engine; ours
+  // (rubberband) has a window length and transients handling in their place, offered under the same heading. The
+  // browser's player cannot shift pitch by itself, so «Play sample» has the server make the clip's sound with the same
+  // filter the version is rendered with (english-sugimotovisa hand_edit.py `voice_filter`).
   const sign = (n) => (n > 0 ? "+" + n : String(n));
+  const ratioOf = (s) => Math.pow(2, shiftOf(s) / 12).toFixed(4);
+  const PS_PRESETS = [
+    { k: "default", fa: "پیش‌فرض", en: "Default", semi: 0, cent: 0 },
+    { k: "deep1", fa: "کمی بم‌تر", en: "Slightly deeper", semi: -1, cent: 0 },
+    { k: "deep3", fa: "بم‌تر", en: "Deeper", semi: -3, cent: 0 },
+    { k: "high1", fa: "کمی زیرتر", en: "Slightly higher", semi: 1, cent: 0 },
+    { k: "high3", fa: "زیرتر", en: "Higher", semi: 3, cent: 0 },
+  ];
+  const seg3 = (id, cur, opts3) => `<div class="seg3" id="he-${id}">` + opts3.map(([v, fa, en]) => `<button class="pill${cur === v ? " on" : " ghost"}" data-v="${v}">${t(fa, en)}</button>`).join("") + `</div>`;
   function pitchHTML(s) {
-    return `<div class="pshift"><div class="psh"><b>${t("تغییر زیر و بمی صدا (Pitch Shifter)", "Pitch Shifter")}</b>`
-      + `<button class="pill ghost" data-ps="reset">${t("صفر", "Reset")}</button></div>`
-      + `<div class="psrow"><span>${t("نیم‌پرده", "Semitones")}</span><button class="pill ghost" data-ps="semi:-1">−</button>`
-      + `<input type="range" id="he-psSemi" min="-12" max="12" step="1" value="${semiOf(s.shift)}"><button class="pill ghost" data-ps="semi:1">+</button><b id="he-psSemiV">${sign(semiOf(s.shift))}</b></div>`
+    const preset = (PS_PRESETS.find((p) => p.semi === s.semi && p.cent === s.cent) || { k: "custom" }).k;
+    return `<div class="pshift${s.ps ? "" : " off"}"><div class="psh">`
+      + `<label class="pson" title="${t("روشن / خاموش", "On / off")}"><input type="checkbox" id="he-psOn"${s.ps ? " checked" : ""}><span>⏻</span></label>`
+      + `<b>${t("تغییر زیر و بمی صدا (Pitch Shifter)", "Pitch Shifter")}</b>`
+      + `<select id="he-psPreset" aria-label="${t("پیش‌تنظیم", "Presets")}">` + PS_PRESETS.map((p) => `<option value="${p.k}"${p.k === preset ? " selected" : ""}>${t(p.fa, p.en)}</option>`).join("")
+      + (preset === "custom" ? `<option value="custom" selected>${t("دلخواه", "Custom")}</option>` : "") + `</select></div>`
+      + `<div class="psbody"><h4>${t("جابه‌جایی زیر و بمی", "Pitch Transpose")}</h4>`
+      + `<div class="psrow"><span>${t("نیم‌پرده", "Semi-tones")}</span><button class="pill ghost" data-ps="semi:-1">−</button>`
+      + `<input type="range" id="he-psSemi" min="-12" max="12" step="1" value="${s.semi}"><button class="pill ghost" data-ps="semi:1">+</button><b id="he-psSemiV">${sign(s.semi)}</b></div>`
       + `<div class="psrow"><span>${t("سِنت", "Cents")}</span><button class="pill ghost" data-ps="cent:-1">−</button>`
-      + `<input type="range" id="he-psCent" min="-50" max="50" step="1" value="${centOf(s.shift)}"><button class="pill ghost" data-ps="cent:1">+</button><b id="he-psCentV">${sign(centOf(s.shift))}</b></div>`
-      + `<label class="chk"><input type="checkbox" id="he-psForm"${s.formant !== false ? " checked" : ""}>${t("حفظ رنگ صدا (فرمنت)؛ صدا طبیعی‌تر می‌مونه", "Preserve formants (the voice stays natural)")}</label>`
+      + `<input type="range" id="he-psCent" min="-100" max="100" step="1" value="${s.cent}"><button class="pill ghost" data-ps="cent:1">+</button><b id="he-psCentV">${sign(s.cent)}</b></div>`
+      + `<div class="psrow"><span>${t("نسبت", "Ratio")}</span><b class="ratio" id="he-psRatio">${ratioOf(s)}</b></div>`
+      + `<h4>${t("دقت", "Precision")}</h4>` + seg3("psPrec", s.prec, [["low", "کم", "Low"], ["medium", "متوسط", "Medium"], ["high", "زیاد", "High"]])
+      + `<h4>${t("تنظیمات زیر و بمی", "Pitch Settings")}</h4>`
+      + `<label class="chk"><input type="checkbox" id="he-psAuto"${s.auto ? " checked" : ""}>${t("تنظیمات پیش‌فرض مناسب", "Use appropriate default settings")}</label>`
+      + `<div class="psset${s.auto ? " dim" : ""}">`
+      + `<div class="psrow"><span>${t("طول برش (به‌جای Splicing Frequency)", "Window (for Splicing Frequency)")}</span></div>`
+      + seg3("psWin", s.win, [["short", "کوتاه · فرکانس بالا", "Short · high frequency"], ["standard", "معمولی", "Standard"], ["long", "بلند · فرکانس پایین", "Long · low frequency"]])
+      + `<div class="psrow"><span>${t("نرمی هم‌پوشانی (به‌جای Overlapping)", "Transients (for Overlapping)")}</span></div>`
+      + seg3("psTr", s.trans, [["crisp", "تیز · هم‌پوشانی کم", "Crisp · less overlap"], ["mixed", "میانه", "Mixed"], ["smooth", "نرم · هم‌پوشانی زیاد", "Smooth · more overlap"]])
+      + `</div>`
+      + `<label class="chk"><input type="checkbox" id="he-psForm"${s.formant ? " checked" : ""}>${t("حفظ رنگ صدا (فرمنت)؛ صدا طبیعی‌تر می‌مونه", "Preserve formants (the voice stays natural)")}</label></div>`
       + `<div class="prow"><button class="pill ghost" id="he-psPlay">${t("پخش نمونهٔ صدا", "Play a sample")}</button></div>`
       + `<p class="spnote">${t("پخش ویرایشگر فقط سرعت رو اعمال می‌کنه؛ تغییر زیر و بمی رو با «پخش نمونه» بشنو. نسخه‌ای که ساخته می‌شه همین صدا رو داره.", "The editor's playback applies the speed only; hear the pitch shift with «Play a sample». The version is made with this same sound.")}</p></div>`;
   }
@@ -466,7 +505,8 @@ export function mountEditor(host, opts) {
     pause();
     if (sample) { sample.pause(); sample = null; }
     const L = locate(tnow), from = L && L.s.id === s.id ? L.src : s.in;
-    const q = new URLSearchParams({ from: from.toFixed(3), to: s.out.toFixed(3), speed: String(s.speed), pitch: s.pitch ? "1" : "0", shift: (s.shift || 0).toFixed(2), formant: s.formant === false ? "0" : "1" });
+    const v = voiceOf(s);
+    const q = new URLSearchParams({ from: from.toFixed(3), to: s.out.toFixed(3), speed: String(s.speed), pitch: v.pitch ? "1" : "0", shift: v.shift.toFixed(2), formant: v.formant ? "1" : "0", prec: v.prec, ...(v.auto ? {} : { window: v.window, transients: v.transients }) });
     const a = new Audio(opts.src.replace("/media?", "/voice-sample?") + "&" + q);
     sample = a;
     const label = btn.textContent;
@@ -505,20 +545,28 @@ export function mountEditor(host, opts) {
     if (n) n.addEventListener("change", () => { const x = parseFloat(latin(n.value)); if (x > 0) setSpeed(x); else n.value = s.speed; });
     for (const b of panel.querySelectorAll("[data-sp]")) b.addEventListener("click", () => { pause(); setSpeed(s.speed + Number(b.dataset.sp)); });
     // the Pitch Shifter
-    const shiftTo = (semi, cent) => { const b = snap(); s.shift = clamp(semi + cent / 100, -12, 12); commit(b); render(); };
+    const setVoice = (ch) => { const b = snap(); Object.assign(s, ch); commit(b); render(); };
+    const shiftTo = (semi, cent) => setVoice({ semi: clamp(semi, -12, 12), cent: clamp(cent, -100, 100), ps: true });
     const semiR = $("psSemi"), centR = $("psCent");
     if (!semiR) return;
-    const live = () => { $("psSemiV").textContent = sign(+semiR.value); $("psCentV").textContent = sign(+centR.value); };
+    const live = () => {
+      $("psSemiV").textContent = sign(+semiR.value); $("psCentV").textContent = sign(+centR.value);
+      $("psRatio").textContent = Math.pow(2, (+semiR.value + +centR.value / 100) / 12).toFixed(4);
+    };
     semiR.addEventListener("input", live); centR.addEventListener("input", live);
     semiR.addEventListener("change", () => shiftTo(+semiR.value, +centR.value));
     centR.addEventListener("change", () => shiftTo(+semiR.value, +centR.value));
     for (const b of panel.querySelectorAll("[data-ps]")) b.addEventListener("click", () => {
       const [k, d] = b.dataset.ps.split(":");
-      if (k === "reset") shiftTo(0, 0);
-      else if (k === "semi") shiftTo(clamp(semiOf(s.shift) + +d, -12, 12), centOf(s.shift));
-      else shiftTo(semiOf(s.shift), clamp(centOf(s.shift) + +d, -50, 50));
+      if (k === "semi") shiftTo(s.semi + +d, s.cent);
+      else shiftTo(s.semi, s.cent + +d);
     });
-    $("psForm").onchange = (e) => { const b = snap(); s.formant = e.target.checked; commit(b); };
+    $("psOn").onchange = (e) => setVoice({ ps: e.target.checked });
+    $("psPreset").onchange = (e) => { const p = PS_PRESETS.find((x) => x.k === e.target.value); if (p) shiftTo(p.semi, p.cent); };
+    const pick = (id, key) => { for (const b of $(id).querySelectorAll("[data-v]")) b.addEventListener("click", () => setVoice({ [key]: b.dataset.v, ...(key === "prec" ? {} : { auto: false }) })); };
+    pick("psPrec", "prec"); pick("psWin", "win"); pick("psTr", "trans");
+    $("psAuto").onchange = (e) => setVoice(e.target.checked ? { auto: true, win: "standard", trans: "crisp" } : { auto: false });
+    $("psForm").onchange = (e) => setVoice({ formant: e.target.checked });
     $("psPlay").onclick = (e) => playSample(s, e.currentTarget);
   }
   function renderPanel() {
@@ -937,7 +985,7 @@ export function mountEditor(host, opts) {
   function cutList() {
     return {
       ...(ORIGINAL ? { basis: "source" } : {}),
-      pieces: segs.map((s) => ({ in: +s.in.toFixed(3), out: +s.out.toFixed(3), speed: s.speed, pitch: !!s.pitch, shift: +(s.shift || 0).toFixed(2), formant: s.formant !== false })),
+      pieces: segs.map((s) => ({ in: +s.in.toFixed(3), out: +s.out.toFixed(3), speed: s.speed, ...voiceOf(s) })),
       overlays: ovs.map((o) => ({ image: imgs[o.img], name: o.name, start: +o.start.toFixed(3), end: +(o.start + o.len).toFixed(3), x: +o.x.toFixed(4), y: +o.y.toFixed(4), width: +o.w.toFixed(4) })),
       // typed subtitle lines, timed in the original's seconds (src_s) so the next version places them itself
       subtitles: subLines.filter((l) => subEdits[l.n] !== undefined && l.src_s !== null).map((l) => ({ before: l.text, text: subEdits[l.n], src_s: l.src_s })),
@@ -1032,7 +1080,7 @@ export function mountEditor(host, opts) {
     const start = (opts.initial || [])
       .map((p) => ({ in: clamp(+p.in, 0, dur), out: clamp(+p.out, 0, dur), speed: clamp(+p.speed || 1, 0.1, 100) }))
       .filter((p) => p.out - p.in >= MIN);
-    segs = start.length ? start.map((p) => ({ id: nextId++, ...p, pitch: false, shift: 0, formant: true })) : [{ id: nextId++, in: 0, out: dur, speed: 1, pitch: false, shift: 0, formant: true }];
+    segs = start.length ? start.map((p) => ({ id: nextId++, ...p, ...voiceOf({}) })) : [{ id: nextId++, in: 0, out: dur, speed: 1, ...voiceOf({}) }];
     baseSegs = segs.map((x) => ({ ...x })); baseSnap = editKey();
     tnow = 0; pps = clamp((sc.clientWidth * (desk.matches ? 1.5 : 3)) / total(), 4, 60);
     $("empty").hidden = true; render(); v.currentTime = segs[0].in + 0.01;
