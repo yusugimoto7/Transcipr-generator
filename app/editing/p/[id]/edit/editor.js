@@ -238,7 +238,7 @@ export function mountEditor(host, opts) {
   // the edit saved last time, over the automatic cut it started from
   async function openDraft(d) {
     if (d.subs && typeof d.subs === "object") for (const [k, x] of Object.entries(d.subs)) if (subLines.some((l) => l.n === +k)) subEdits[+k] = String(x);
-    const keep = (d.segs || []).map((x) => ({ id: nextId++, in: clamp(+x.in, 0, dur), out: clamp(+x.out, 0, dur), speed: clamp(+x.speed || 1, 0.1, 100), pitch: !!x.pitch })).filter((x) => x.out - x.in >= MIN / 2);
+    const keep = (d.segs || []).map((x) => ({ id: nextId++, in: clamp(+x.in, 0, dur), out: clamp(+x.out, 0, dur), speed: clamp(+x.speed || 1, 0.1, 100), pitch: !!x.pitch, shift: clamp(+x.shift || 0, -12, 12), formant: x.formant !== false })).filter((x) => x.out - x.in >= MIN / 2);
     if (!keep.length) return;
     segs = keep;
     const pics = [];
@@ -255,7 +255,8 @@ export function mountEditor(host, opts) {
   /* ---------- formatting ---------- */
   const mmss = (x) => { x = Math.max(0, x); const m = Math.floor(x / 60), s = Math.floor(x % 60); return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0"); };
   const exact = (x) => { const m = Math.floor(x / 60), s = x - m * 60; return m + ":" + s.toFixed(3).padStart(6, "0"); };
-  const fmtX = (x) => (x < 10 ? x.toFixed(1) : Math.round(x)) + "x";
+  // two decimals under 10x, so 1.01x reads as itself (Hamed, 28 Dec 2026: «i need to apply 1.01 means 0.01 jumps»)
+  const fmtX = (x) => (x < 10 ? String(+x.toFixed(2)) : Math.round(x)) + "x";
   let toastT;
   function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2200); }
   const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
@@ -318,7 +319,7 @@ export function mountEditor(host, opts) {
       const w = len(s) * pps;
       h += `<div class="seg${isSel("seg", s.id) ? " sel" : ""}" data-id="${s.id}" style="left:${a * pps}px;width:${w}px">`
         + `<div class="tiles">${tilesFor(s, w)}</div><span class="badge">${len(s).toFixed(1)}s</span>`
-        + (s.speed !== 1 ? `<span class="spd">${fmtX(s.speed)}</span>` : "")
+        + (s.speed !== 1 || s.shift ? `<span class="spd">${s.speed !== 1 ? fmtX(s.speed) : ""}${s.shift ? " ♪" : ""}</span>` : "")
         + `<div class="handle l" data-h="l"></div><div class="handle r" data-h="r"></div></div>`;
       if (i > 0) h += `<i class="join" style="left:${a * pps}px"></i>`;
       a += len(s);
@@ -427,16 +428,53 @@ export function mountEditor(host, opts) {
 
   /* ---------- inspector (desktop, always shown) and the speed panel (phone, opened from Speed) ---------- */
   const x2pos = (x) => { let k = 0; while (k < 4 && x > ANCH[k + 1]) k++; return (k + (x - ANCH[k]) / (ANCH[k + 1] - ANCH[k])) / 5; };
-  function pos2x(p) { const k = Math.min(4, Math.floor(p * 5)), f = p * 5 - k, x = ANCH[k] + (ANCH[k + 1] - ANCH[k]) * f; return x < 10 ? Math.max(0.1, Math.round(x * 10) / 10) : Math.round(x); }
+  function pos2x(p) { const k = Math.min(4, Math.floor(p * 5)), f = p * 5 - k, x = ANCH[k] + (ANCH[k + 1] - ANCH[k]) * f; return x < 10 ? Math.max(0.1, Math.round(x * 100) / 100) : Math.round(x); }
   const at = (p) => `calc(11px + ${p} * (100% - 22px))`;
   function speedHTML(s, sheet) {
     return `<div class="speed" dir="ltr"><div class="sph"><label class="chk"><input type="checkbox" id="he-spPitch"${s.pitch ? " checked" : ""}>${t("تغییر زیر و بمی صدا", "Change audio pitch")}</label>`
       + (sheet ? `<b>${t("سرعت", "Speed")}</b><button class="icon" data-a="spok" aria-label="${t("تمام", "Done")}">${svg("ok")}</button>` : "") + `</div>`
       + `<div class="spdur" id="he-spDur" dir="${opts.rtl ? "rtl" : "ltr"}"></div>`
       + `<div class="spsl"><span class="bubble" id="he-spBub"></span><div class="ticks"></div>`
-      + `<input type="range" id="he-spR" min="0" max="1000" step="1" value="${Math.round(x2pos(s.speed) * 1000)}" aria-label="${t("سرعت", "Speed")}">`
+      + `<input type="range" id="he-spR" min="0" max="10000" step="1" value="${Math.round(x2pos(s.speed) * 10000)}" aria-label="${t("سرعت", "Speed")}">`
       + `<div class="lbl">${ANCH.map((a, k) => `<span style="left:${at(k / 5)}">${a}x</span>`).join("")}</div></div>`
-      + (desk.matches ? `<p class="spnote">${t("پیش‌نمایش حداکثر ۱۶ برابر پخش می‌شه؛ فایل نهایی با همین سرعتی که انتخاب کردی ساخته می‌شه.", "The preview plays at most 16x; the final file is made at the exact speed.")}</p>` : "") + `</div>`;
+      // fine steps and a typed speed: the slider alone moved in tenths
+      + `<div class="spfine"><button class="pill ghost" data-sp="-0.1">−0.1</button><button class="pill ghost" data-sp="-0.01">−0.01</button>`
+      + `<input type="number" id="he-spN" min="0.1" max="100" step="0.01" inputmode="decimal" value="${s.speed}" aria-label="${t("سرعت", "Speed")}">`
+      + `<button class="pill ghost" data-sp="0.01">+0.01</button><button class="pill ghost" data-sp="0.1">+0.1</button></div>`
+      + (desk.matches ? `<p class="spnote">${t("پیش‌نمایش حداکثر ۱۶ برابر پخش می‌شه؛ فایل نهایی با همین سرعتی که انتخاب کردی ساخته می‌شه.", "The preview plays at most 16x; the final file is made at the exact speed.")}</p>` : "")
+      + pitchHTML(s) + `</div>`;
+  }
+  // Premiere's Pitch Shifter for the clip's voice (Hamed, 28 Dec 2026: «pitch shifter options of voice like what we have
+  // in premiere to apply on voice when we have higher speed»): semitones and cents, formants kept or not. The browser's
+  // player cannot shift pitch by itself, so «Play sample» has the server make the clip's sound with the same filter the
+  // version is rendered with (english-sugimotovisa hand_edit.py `voice_filter`).
+  const semiOf = (x) => Math.round(x || 0), centOf = (x) => Math.round(((x || 0) - Math.round(x || 0)) * 100);
+  const sign = (n) => (n > 0 ? "+" + n : String(n));
+  function pitchHTML(s) {
+    return `<div class="pshift"><div class="psh"><b>${t("تغییر زیر و بمی صدا (Pitch Shifter)", "Pitch Shifter")}</b>`
+      + `<button class="pill ghost" data-ps="reset">${t("صفر", "Reset")}</button></div>`
+      + `<div class="psrow"><span>${t("نیم‌پرده", "Semitones")}</span><button class="pill ghost" data-ps="semi:-1">−</button>`
+      + `<input type="range" id="he-psSemi" min="-12" max="12" step="1" value="${semiOf(s.shift)}"><button class="pill ghost" data-ps="semi:1">+</button><b id="he-psSemiV">${sign(semiOf(s.shift))}</b></div>`
+      + `<div class="psrow"><span>${t("سِنت", "Cents")}</span><button class="pill ghost" data-ps="cent:-1">−</button>`
+      + `<input type="range" id="he-psCent" min="-50" max="50" step="1" value="${centOf(s.shift)}"><button class="pill ghost" data-ps="cent:1">+</button><b id="he-psCentV">${sign(centOf(s.shift))}</b></div>`
+      + `<label class="chk"><input type="checkbox" id="he-psForm"${s.formant !== false ? " checked" : ""}>${t("حفظ رنگ صدا (فرمنت)؛ صدا طبیعی‌تر می‌مونه", "Preserve formants (the voice stays natural)")}</label>`
+      + `<div class="prow"><button class="pill ghost" id="he-psPlay">${t("پخش نمونهٔ صدا", "Play a sample")}</button></div>`
+      + `<p class="spnote">${t("پخش ویرایشگر فقط سرعت رو اعمال می‌کنه؛ تغییر زیر و بمی رو با «پخش نمونه» بشنو. نسخه‌ای که ساخته می‌شه همین صدا رو داره.", "The editor's playback applies the speed only; hear the pitch shift with «Play a sample». The version is made with this same sound.")}</p></div>`;
+  }
+  let sample = null;
+  function playSample(s, btn) {
+    pause();
+    if (sample) { sample.pause(); sample = null; }
+    const L = locate(tnow), from = L && L.s.id === s.id ? L.src : s.in;
+    const q = new URLSearchParams({ from: from.toFixed(3), to: s.out.toFixed(3), speed: String(s.speed), pitch: s.pitch ? "1" : "0", shift: (s.shift || 0).toFixed(2), formant: s.formant === false ? "0" : "1" });
+    const a = new Audio(opts.src.replace("/media?", "/voice-sample?") + "&" + q);
+    sample = a;
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = t("…در حال ساختن نمونه", "Making the sample…");
+    const done = () => { btn.disabled = false; btn.textContent = label; };
+    a.addEventListener("playing", done, { once: true });
+    a.addEventListener("error", () => { done(); toast(t("نمونه ساخته نشد", "The sample could not be made")); }, { once: true });
+    a.play().catch(() => {});
   }
   function bindSpeed(s) {
     const r = $("spR"); if (!r) return;
@@ -449,12 +487,39 @@ export function mountEditor(host, opts) {
     show();
     r.addEventListener("input", () => {
       if (before === null) { before = snap(); pause(); const L = locate(tnow); src0 = L && L.s.id === s.id ? L.src : null; }
-      s.speed = pos2x(r.value / 1000);
+      s.speed = pos2x(r.value / 10000);
       tnow = src0 !== null ? startOf(segIdx(s.id)) + (src0 - s.in) / s.speed : Math.min(tnow, total());
       relayout(s.id); setScroll(tnow * pps); updateTC(); show();
     });
     r.addEventListener("change", () => { if (before !== null) { commit(before); before = null; render(); } });
     $("spPitch").onchange = (e) => { const b = snap(); s.pitch = e.target.checked; commit(b); };
+    const setSpeed = (x) => {
+      const b = snap(), L = locate(tnow), src = L && L.s.id === s.id ? L.src : null;
+      s.speed = clamp(Math.round(x * 100) / 100, 0.1, 100);
+      tnow = src !== null ? startOf(segIdx(s.id)) + (src - s.in) / s.speed : Math.min(tnow, total());
+      commit(b); render();
+    };
+    const n = $("spN");
+    // a typed speed, Persian or Arabic digits and decimal marks too
+    const latin = (x) => String(x).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[٫,]/, ".");
+    if (n) n.addEventListener("change", () => { const x = parseFloat(latin(n.value)); if (x > 0) setSpeed(x); else n.value = s.speed; });
+    for (const b of panel.querySelectorAll("[data-sp]")) b.addEventListener("click", () => { pause(); setSpeed(s.speed + Number(b.dataset.sp)); });
+    // the Pitch Shifter
+    const shiftTo = (semi, cent) => { const b = snap(); s.shift = clamp(semi + cent / 100, -12, 12); commit(b); render(); };
+    const semiR = $("psSemi"), centR = $("psCent");
+    if (!semiR) return;
+    const live = () => { $("psSemiV").textContent = sign(+semiR.value); $("psCentV").textContent = sign(+centR.value); };
+    semiR.addEventListener("input", live); centR.addEventListener("input", live);
+    semiR.addEventListener("change", () => shiftTo(+semiR.value, +centR.value));
+    centR.addEventListener("change", () => shiftTo(+semiR.value, +centR.value));
+    for (const b of panel.querySelectorAll("[data-ps]")) b.addEventListener("click", () => {
+      const [k, d] = b.dataset.ps.split(":");
+      if (k === "reset") shiftTo(0, 0);
+      else if (k === "semi") shiftTo(clamp(semiOf(s.shift) + +d, -12, 12), centOf(s.shift));
+      else shiftTo(semiOf(s.shift), clamp(centOf(s.shift) + +d, -50, 50));
+    });
+    $("psForm").onchange = (e) => { const b = snap(); s.formant = e.target.checked; commit(b); };
+    $("psPlay").onclick = (e) => playSample(s, e.currentTarget);
   }
   function renderPanel() {
     const s = selSeg(), o = selOv();
@@ -872,7 +937,7 @@ export function mountEditor(host, opts) {
   function cutList() {
     return {
       ...(ORIGINAL ? { basis: "source" } : {}),
-      pieces: segs.map((s) => ({ in: +s.in.toFixed(3), out: +s.out.toFixed(3), speed: s.speed, pitch: !!s.pitch })),
+      pieces: segs.map((s) => ({ in: +s.in.toFixed(3), out: +s.out.toFixed(3), speed: s.speed, pitch: !!s.pitch, shift: +(s.shift || 0).toFixed(2), formant: s.formant !== false })),
       overlays: ovs.map((o) => ({ image: imgs[o.img], name: o.name, start: +o.start.toFixed(3), end: +(o.start + o.len).toFixed(3), x: +o.x.toFixed(4), y: +o.y.toFixed(4), width: +o.w.toFixed(4) })),
       // typed subtitle lines, timed in the original's seconds (src_s) so the next version places them itself
       subtitles: subLines.filter((l) => subEdits[l.n] !== undefined && l.src_s !== null).map((l) => ({ before: l.text, text: subEdits[l.n], src_s: l.src_s })),
@@ -967,7 +1032,7 @@ export function mountEditor(host, opts) {
     const start = (opts.initial || [])
       .map((p) => ({ in: clamp(+p.in, 0, dur), out: clamp(+p.out, 0, dur), speed: clamp(+p.speed || 1, 0.1, 100) }))
       .filter((p) => p.out - p.in >= MIN);
-    segs = start.length ? start.map((p) => ({ id: nextId++, ...p, pitch: false })) : [{ id: nextId++, in: 0, out: dur, speed: 1, pitch: false }];
+    segs = start.length ? start.map((p) => ({ id: nextId++, ...p, pitch: false, shift: 0, formant: true })) : [{ id: nextId++, in: 0, out: dur, speed: 1, pitch: false, shift: 0, formant: true }];
     baseSegs = segs.map((x) => ({ ...x })); baseSnap = editKey();
     tnow = 0; pps = clamp((sc.clientWidth * (desk.matches ? 1.5 : 3)) / total(), 4, 60);
     $("empty").hidden = true; render(); v.currentTime = segs[0].in + 0.01;
