@@ -20,6 +20,7 @@ import { IG_ACCOUNTS, IG_ACCOUNT_NOTES, igPageOf } from "../../lib/calendar/igAc
 import { publishStateOf } from "../../lib/calendar/publishState";
 import { Preview } from "./Previews";
 import ZonedTimeInput from "../ZonedTimeInput";
+import TikTokSettings from "./TikTokSettings";
 import c from "./publishing.module.css";
 
 const cal = (path, opts) => apiAt("/api/calendar", path, opts);
@@ -302,6 +303,7 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                   )}
                 </div>
               )}
+              {tab === "tiktok" && <TikTokSettings value={d.channels.tiktok} disabled={locked} c={c} onChange={(patch) => setCh("tiktok", patch)} />}
               <div className={c.editor}>
                 <textarea
                   id="cmp-text"
