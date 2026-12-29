@@ -21,6 +21,8 @@ import { publishStateOf } from "../../lib/calendar/publishState";
 import { Preview } from "./Previews";
 import ZonedTimeInput from "../ZonedTimeInput";
 import TikTokSettings from "./TikTokSettings";
+import YouTubeSettings, { YtIcon } from "./YouTubeSettings";
+import { bytesOf, YT_DESC_BYTES } from "../../lib/calendar/ytmeta";
 import c from "./publishing.module.css";
 
 const cal = (path, opts) => apiAt("/api/calendar", path, opts);
@@ -45,6 +47,13 @@ export function StatusPill({ status }) {
 export function NetChip({ k, state }) {
   const n = NET[k];
   const ring = state === "published" ? "0 0 0 2px #12a150" : ["failed", "unknown", "missed"].includes(state) ? "0 0 0 2px #e5484d" : "none";
+  // YouTube's own icon as YouTube gives it, on white, never redrawn as a coloured letter chip
+  if (k === "youtube")
+    return (
+      <span className={c.chip} style={{ background: "#fff", border: "1px solid var(--line)", boxShadow: ring, width: 24, borderRadius: 6 }} title={`${netName(k)}${state ? ": " + publishStateName(state) : ""}`}>
+        <YtIcon h={11} />
+      </span>
+    );
   return (
     <span className={c.chip} style={{ background: n.color, boxShadow: ring }} title={`${netName(k)}${state ? ": " + publishStateName(state) : ""}`}>
       {n.short}
@@ -185,7 +194,8 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
   };
 
   const counts = useMemo(
-    () => on.map((n) => ({ n, len: effectiveCaption(d, n.key).length })),
+    // YouTube counts a description in bytes (a Persian letter is two), the others in characters
+    () => on.map((n) => (n.key === "youtube" ? { n, len: bytesOf(effectiveCaption(d, n.key)), max: YT_DESC_BYTES, unit: L(" بایت", " bytes") } : { n, len: effectiveCaption(d, n.key).length, max: n.max, unit: "" })),
     [d, on]
   );
   const editing = tab === "original" ? null : d.channels[tab];
@@ -235,8 +245,8 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                   const sel = d.channels[n.key].on;
                   const st = channels[n.key];
                   return (
-                    <button key={n.key} className={`${c.netBtn} ${sel ? c.on : ""}`} style={{ background: n.color }} onClick={() => toggleNet(n.key)} title={`${netName(n.key)}${st && !st.connected ? L(" (وصل نیست)", " (not connected)") : ""}`} aria-pressed={sel} aria-label={netName(n.key)}>
-                      {n.short}
+                    <button key={n.key} className={`${c.netBtn} ${sel ? c.on : ""}`} style={n.key === "youtube" ? { background: "#fff", filter: "none", opacity: 1 } : { background: n.color }} onClick={() => toggleNet(n.key)} title={`${netName(n.key)}${st && !st.connected ? L(" (وصل نیست)", " (not connected)") : ""}`} aria-pressed={sel} aria-label={netName(n.key)}>
+                      {n.key === "youtube" ? <YtIcon h={18} /> : n.short}
                       {sel && <span className={c.tick}><Check size={11} strokeWidth={3} aria-hidden /></span>}
                       {st && !st.connected && <span className={c.warnDot} />}
                     </button>
@@ -293,16 +303,9 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                       <option value="story">{L("استوری (هر فایل یک استوری)", "Stories (each file its own story)")}</option>
                     </select>
                   )}
-                  {tab === "youtube" && <input id="cmp-yttitle" className={`${c.input} ${c.grow}`} dir="auto" placeholder={L("عنوان YouTube", "YouTube title")} value={editing.title || ""} disabled={locked} onChange={(e) => setCh("youtube", { title: e.target.value })} />}
-                  {tab === "youtube" && (
-                    <select id="cmp-ytprivacy" className={c.select} value={editing.privacy || "private"} disabled={locked} onChange={(e) => setCh("youtube", { privacy: e.target.value })}>
-                      <option value="private">{L("خصوصی (فقط خودم)", "Private (only me)")}</option>
-                      <option value="unlisted">{L("فقط با لینک", "Unlisted (link only)")}</option>
-                      <option value="public">{L("عمومی", "Public")}</option>
-                    </select>
-                  )}
                 </div>
               )}
+              {tab === "youtube" && <YouTubeSettings value={d.channels.youtube} caption={effectiveCaption(d, "youtube")} status={channels.youtube} disabled={locked} c={c} onChange={(patch) => setCh("youtube", patch)} />}
               {tab === "tiktok" && <TikTokSettings value={d.channels.tiktok} disabled={locked} c={c} onChange={(patch) => setCh("tiktok", patch)} />}
               <div className={c.editor}>
                 <textarea
@@ -315,9 +318,9 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                 />
                 <div className={c.editorFoot}>
                   {counts.length === 0 && <span>{L("بالا یک شبکه انتخاب کن.", "Choose a network above.")}</span>}
-                  {counts.map(({ n, len }) => (
-                    <span key={n.key} className={`${c.count} ${len > n.max ? c.bad : ""}`}>
-                      <NetChip k={n.key} /> {len}/{n.max}
+                  {counts.map(({ n, len, max, unit }) => (
+                    <span key={n.key} className={`${c.count} ${len > max ? c.bad : ""}`}>
+                      <NetChip k={n.key} /> {len}/{max}{unit}
                     </span>
                   ))}
                 </div>

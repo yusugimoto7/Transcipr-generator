@@ -1,5 +1,7 @@
 import { LANG_COOKIE, normLang, Lfor } from "../../../../../lib/i18n";
 import { record } from "../../../../../lib/activity";
+import { update } from "../../../../../lib/editing/store";
+import { hasAgreed, TERMS_VERSION } from "../../../../../lib/legal";
 import { editingEnabled, findByEmail, checkPassword, createUser, sessionCookie, publicUser, json, normEmail, loginLocked, loginFailed, loginOk, allUsers } from "../../../../../lib/editing/auth";
 
 export const runtime = "nodejs";
@@ -25,6 +27,13 @@ export async function POST(request) {
       return json({ error: Lfor(request)("ایمیل یا رمز عبور اشتباه است", "wrong email or password") }, 401);
     }
     loginOk(email);
+    // The Privacy Policy and the Terms are agreed to before the first use (YouTube API compliance,
+    // Dec 29 2026): the sign-in page's box, kept on the account with its version.
+    if (!hasAgreed(user)) {
+      if (body.agree !== true) return json({ error: Lfor(request)("برای ورود باید سیاست حریم خصوصی و شرایط استفاده را بپذیری", "to sign in, agree to the Privacy Policy and the Terms"), need_terms: true }, 428);
+      const terms = { version: TERMS_VERSION, at: Date.now() };
+      user = await update(`users/${user.id}.json`, (u) => ({ ...u, terms }), `app: terms agreed ${user.id}`);
+    }
     record({ uid: user.id, method: "POST", path: "/api/editing/auth/login" });
     const headers = new Headers({ "Cache-Control": "no-store" });
     headers.append("Set-Cookie", await sessionCookie(user));

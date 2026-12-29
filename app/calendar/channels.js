@@ -5,7 +5,8 @@ import { L } from "../../lib/i18n";
 export const NETWORKS = [
   { key: "instagram", short: "IG", name: "Instagram", color: "#d62976", max: 2200 },
   { key: "tiktok", short: "TT", name: "TikTok", color: "#111111", max: 2200 },
-  { key: "youtube", short: "YT", name: "YouTube", color: "#ff0000", max: 5000 },
+  // YouTube is drawn with its own icon (YtIcon), never as a letter chip; its description limit is in bytes (ytmeta.js)
+  { key: "youtube", short: "", name: "YouTube", color: "#ffffff", max: 5000 },
   { key: "linkedin", short: "in", name: "LinkedIn page", fa: "صفحهٔ LinkedIn", color: "#0a66c2", max: 3000 },
   { key: "x", short: "X", name: "X", color: "#000000", max: 280 },
 ];

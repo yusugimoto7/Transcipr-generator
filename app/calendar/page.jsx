@@ -16,6 +16,7 @@ import c from "./calendar.module.css";
 import p from "./publishing.module.css";
 import PostFiles from "./PostFiles";
 import Composer, { NetChip, StatusPill } from "./Composer";
+import { YtIcon } from "./YouTubeSettings";
 import AlbumEditor from "./AlbumEditor";
 import ListMenu, { LIST_COLORS } from "./ListMenu";
 import { WeekView, PostList, LIST_TABS, inTab, Tile, captionOf, ZoneBanner, LabelBars } from "./Publishing";
@@ -28,10 +29,6 @@ import { Badge } from "../../components/ui/badge";
 import { Input, Textarea } from "../../components/ui/input";
 import { TRELLO_LABELS, COVER_COLORS, FILLED_LIST_COLORS, textOn } from "../../lib/calendar/palette";
 
-const CH = [
-  ["instagram", "IG", "Instagram"], ["tiktok", "TT", "TikTok"], ["youtube", "YT", "YouTube"],
-  ["linkedin", "in", "LinkedIn page"], ["x", "X", "X"],
-];
 const CAPTION_MAX = { instagram: 2200, tiktok: 2200, youtube: 5000, linkedin: 3000, x: 280 };
 const COLORS = {
   sky: "#5aa9e6", orange: "#f28c28", yellow: "#d9a923", purple: "#9b7fd4", green: "#4caf7a",
@@ -1824,7 +1821,8 @@ function Calendar({ user }) {
             {NETWORKS.map((n) => {
               const sel = nets.includes(n.key);
               return (
-                <button key={n.key} className={`${c.chip} ${sel ? c.on : ""}`} style={sel ? { background: n.color } : undefined} onClick={() => setNets(sel ? nets.filter((x) => x !== n.key) : [...nets, n.key])}>
+                <button key={n.key} className={`${c.chip} ${sel ? c.on : ""}`} style={sel ? (n.key === "youtube" ? { background: "#fff", color: "#0f0f0f", borderColor: "#0f0f0f" } : { background: n.color }) : undefined} onClick={() => setNets(sel ? nets.filter((x) => x !== n.key) : [...nets, n.key])}>
+                  {n.key === "youtube" && <><YtIcon h={10} />{" "}</>}
                   {netName(n.key)}
                 </button>
               );

@@ -6,6 +6,8 @@ import VoiceDictation from "./VoiceDictation";
 import CopyCorners from "./CopyCorners";
 import ActivityPing from "./ActivityPing";
 import PasteImages from "./PasteImages";
+import LegalFooter from "./LegalFooter";
+import TermsGate from "./TermsGate";
 
 export const metadata = {
   title: "Sugimoto · Topic Engine",
@@ -30,6 +32,8 @@ export default function RootLayout({ children }) {
       <body>
         <LangProvider lang={lang}>
           {children}
+          <LegalFooter />
+          <TermsGate />
           <VoiceDictation />
           <CopyCorners />
           <ActivityPing />

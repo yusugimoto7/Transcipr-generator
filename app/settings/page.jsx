@@ -12,6 +12,7 @@ import PasswordForm from "../editing/PasswordForm";
 import PushSwitch from "../PushSwitch";
 import ActivityLog from "./ActivityLog";
 import { L, chooseLang, getLang, uiDir } from "../../lib/i18n";
+import LegalLinks from "../LegalLinks";
 
 // Tabs (Hamed, Dec 27 2026: the calendar's Channels window moved here, connections on their own,
 // each Instagram page with its own state, and «توضیحات اضافه» cut down). The tab is the page's hash,
@@ -23,6 +24,8 @@ const TABS = [
   ["tools", ["ابزارها", "Tools"]],
   ["team", ["تیم", "Team"], true],
 ];
+
+const YtIcon = ({ h = 16 }) => <img src="/brand/youtube-icon.svg" alt="YouTube" height={h} width={Math.round(h * 1.4285)} style={{ display: "block" }} />;
 
 function SettingsPage({ user }) {
   const admin = !!(user && user.role === "admin");
@@ -101,7 +104,7 @@ function SettingsPage({ user }) {
 const NET = {
   instagram: ["IG", "linear-gradient(45deg,#f09433,#dc2743,#bc1888)"],
   tiktok: ["TT", "#111"],
-  youtube: ["YT", "#e62117"],
+  youtube: [null, "#fff"], // YouTube's own icon, drawn as given (YtIcon)
   x: ["X", "#000"],
   linkedin: ["in", "#0a66c2"],
 };
@@ -129,7 +132,11 @@ function NetRow({ net, name, sub, state, children }) {
   const badge = { ok: ["published", L("وصل", "Connected")], bad: ["failed", L("قطع", "Cut off")], off: ["draft", L("وصل نیست", "Not connected")] }[state];
   return (
     <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: "1px solid var(--line)" }}>
-      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 10, background: bg, color: "#fff", fontWeight: 800, fontSize: 13, display: "grid", placeItems: "center", flexShrink: 0 }}>{abbr}</span>
+      {net === "youtube" ? (
+        <span aria-hidden style={{ width: 36, height: 36, borderRadius: 10, background: "#fff", border: "1px solid var(--line)", display: "grid", placeItems: "center", flexShrink: 0 }}><YtIcon h={18} /></span>
+      ) : (
+        <span aria-hidden style={{ width: 36, height: 36, borderRadius: 10, background: bg, color: "#fff", fontWeight: 800, fontSize: 13, display: "grid", placeItems: "center", flexShrink: 0 }}>{abbr}</span>
+      )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
           <b dir="ltr" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", unicodeBidi: "isolate" }}>{name}</b>
@@ -195,7 +202,7 @@ function Connections() {
         {!ig.login && <span className={s.muted} style={{ fontSize: 12.5 }}>{L("برای «ورود با اینستاگرام» IG_APP_ID و IG_APP_SECRET باید روی Render باشن.", "«Sign in with Instagram» needs IG_APP_ID and IG_APP_SECRET on Render.")}</span>}
         {paste && <TokenPaste onSaved={load} />}
       </section>
-      <YouTubeCard c={d.channels.youtube || {}} />
+      <YouTubeCard c={d.channels.youtube || {}} onChanged={load} />
       <section className={s.card} style={{ gap: 4 }}>
         <h2 className={s.h2}>{L("شبکه‌های دیگه", "Other networks")}</h2>
         {["tiktok", "x", "linkedin"].map((k) => {
@@ -226,7 +233,24 @@ function Connections() {
 // Google Cloud is written out here, because only Hamed can do it in his Google account.
 const Path = ({ children }) => <bdi dir="ltr" style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink, #1f2a30)", marginTop: 2 }}>{children}</bdi>;
 
-function YouTubeCard({ c }) {
+function YouTubeCard({ c, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const disconnect = async () => {
+    if (!window.confirm(L("اتصال یوتیوب قطع بشه؟ دسترسی برنامه در گوگل لغو می‌شه و توکن و اسم کانال از اینجا پاک می‌شه. پست‌های یوتیوب تا اتصال دوباره منتشر نمی‌شن.", "Disconnect YouTube? The app's access is revoked at Google and the token and channel name are deleted here. YouTube posts will not go out until it is connected again."))) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const r = await fetch("/api/calendar/connect/youtube", { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || String(r.status));
+      setNote(d.revoked ? L("قطع شد: دسترسی در گوگل لغو و اطلاعات کانال پاک شد.", "Disconnected: access revoked at Google and the channel's data deleted.") : L(`اطلاعات کانال پاک شد، ولی لغو در گوگل تأیید نشد (${d.note || "?"}). از myaccount.google.com/permissions هم برش دار.`, `The channel's data was deleted, but Google did not confirm the revoke (${d.note || "?"}). Remove it at myaccount.google.com/permissions too.`));
+      onChanged && onChanged();
+    } catch (e) {
+      setNote(String(e.message || e));
+    }
+    setBusy(false);
+  };
   const st = c.state || (c.keys === false ? "nokeys" : "missing");
   const state = c.connected ? "ok" : st === "refused" || st === "nochannel" ? "bad" : "off";
   const sub = [
@@ -247,7 +271,17 @@ function YouTubeCard({ c }) {
             <a href="/api/calendar/connect/youtube">{c.connected ? L("اتصال دوباره", "Reconnect") : L("ورود با گوگل", "Sign in with Google")}</a>
           </Button>
         )}
+        {c.keys !== false && st !== "missing" && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={disconnect}>{busy ? L("در حال قطع…", "Disconnecting…") : L("قطع اتصال", "Disconnect")}</Button>
+        )}
+        {c.keys !== false && (
+          <span className={s.muted} style={{ fontSize: 12, width: "100%" }}>
+            {L("با ورود با گوگل، شرایط زیر رو می‌پذیری: ", "By signing in with Google you agree to: ")}
+            <LegalLinks />
+          </span>
+        )}
       </NetRow>
+      {note && <span style={{ fontSize: 12.5 }}>{note}</span>}
       <span className={s.muted} style={{ fontSize: 12.5 }}>
         {L("ویدیوی عمودی زیر ۳ دقیقه Short می‌شه. تا گوگل برنامه رو بررسی نکرده، ویدیوها خصوصی آپلود می‌شن و باید در YouTube Studio عمومی‌شون کنی.", "A vertical video under 3 minutes becomes a Short. Until Google has reviewed the app, uploads are private; make them public in YouTube Studio.")}
       </span>

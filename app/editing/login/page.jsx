@@ -6,6 +6,7 @@ import { api, s } from "../ui";
 import { homeOf } from "../../../lib/editing/access";
 import { L, uiDir, getLang, chooseLang } from "../../../lib/i18n";
 import { Languages } from "lucide-react";
+import LegalLinks from "../../LegalLinks";
 
 function Login() {
   const q = useSearchParams();
@@ -13,12 +14,13 @@ function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [agree, setAgree] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const { user } = await api("/auth/login", { method: "POST", body: { email, password } });
+      const { user } = await api("/auth/login", { method: "POST", body: { email, password, agree } });
       const next = q.get("next") || "";
       window.location.href = user.must_change ? "/editing/password" : /^\/(?![\/\\])/.test(next) ? next : homeOf(user.ax || []);
     } catch (err) {
@@ -45,6 +47,14 @@ function Login() {
         <label className={s.field}>
           <span>{L("رمز عبور", "Password")}</span>
           <input id="password" className={s.input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, lineHeight: 1.7 }}>
+          <input id="agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required style={{ marginTop: 4 }} />
+          <span>
+            {L("سیاست حریم خصوصی و شرایط استفادهٔ Sugimoto Visa را خوندم و می‌پذیرم. اتصال یوتیوب تابع شرایط خدمات یوتیوب و سیاست حریم خصوصی گوگل است.", "I have read and agree to Sugimoto Visa's Privacy Policy and Terms. The YouTube connection is subject to the YouTube Terms of Service and the Google Privacy Policy.")}
+            <br />
+            <LegalLinks />
+          </span>
         </label>
         {error && <div className={s.error}>{error}</div>}
         <button className={`${s.btn} ${s.primary}`} disabled={busy}>

@@ -296,3 +296,6 @@ header.ui-glass {
 /* a row that scrolls sideways without showing a bar (the topic cards' tags, Nov 19 2026) */
 .no-scrollbar{scrollbar-width:none;-ms-overflow-style:none}
 .no-scrollbar::-webkit-scrollbar{display:none}
+
+/* The policy links under every page stay clear of the calendar's bottom tab bar on a phone. */
+body:has([class*="tabBar"]) [data-legal-footer] { padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
