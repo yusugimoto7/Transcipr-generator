@@ -9,7 +9,7 @@ import { L, uiDir } from "../../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors, useDroppable, useDraggable } from "@dnd-kit/core";
 import { STATUS, effectiveCaption, onNetworks, thumbOf, statusName, netName, publishStateName } from "./channels";
-import { NetChip, StatusPill } from "./Composer";
+import { NetChip, StatusPill, TrialTag } from "./Composer";
 import c from "./publishing.module.css";
 import { Clock, Play } from "lucide-react";
 
@@ -47,6 +47,7 @@ export function Tile({ card, onOpen, drag = true }) {
         {onNetworks(card).map((n) => (
           <NetChip key={n.key} k={n.key} state={publishStateOf((card.publish || {})[n.key])} />
         ))}
+        <TrialTag card={card} />
       </b>
       <LabelBars hex={card.label_hex} names={card.label_names} />
       <span dir="auto">{card.title || captionOf(card) || L("پست بی‌عنوان", "Untitled post")}</span>
@@ -291,6 +292,7 @@ export function PostList({ cards, tab, admin, onOpen, onAction }) {
                 {onNetworks(card).map((n) => (
                   <NetChip key={n.key} k={n.key} state={publishStateOf((card.publish || {})[n.key])} />
                 ))}
+                <TrialTag card={card} />
                 <b dir="auto">{card.title || L("پست بی‌عنوان", "Untitled post")}</b>
               </div>
               <p dir="auto">{captionOf(card)}</p>

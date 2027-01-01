@@ -15,7 +15,7 @@ import { Shell, apiAt, Avatar } from "../editing/ui";
 import c from "./calendar.module.css";
 import p from "./publishing.module.css";
 import PostFiles from "./PostFiles";
-import Composer, { NetChip, StatusPill } from "./Composer";
+import Composer, { NetChip, StatusPill, TrialTag } from "./Composer";
 import { YtIcon } from "./YouTubeSettings";
 import AlbumEditor from "./AlbumEditor";
 import ListMenu, { LIST_COLORS } from "./ListMenu";
@@ -196,6 +196,7 @@ function CardFace({ card, board, users, onOpen }) {
           {nets.map((n) => (
             <NetChip key={n.key} k={n.key} state={publishStateOf((card.publish || {})[n.key])} />
           ))}
+          <TrialTag card={card} />
           {nets.some((n) => n.key === "instagram") && (
             <span className="text-[11.5px] text-muted" title={L("صفحه اینستاگرامی که این پست به آن می‌رود", "The Instagram page this post goes to")}>
               {IG_ACCOUNTS[igPageOf(card, board && board.labels)]}
@@ -1177,6 +1178,7 @@ function CardEditor({ boardId, cardId, board, users, me, onClose, onChanged, onC
                   {onNetworks(card).map((n) => (
                     <NetChip key={n.key} k={n.key} state={publishStateOf((card.publish || {})[n.key])} />
                   ))}
+                  <TrialTag card={card} />
                   {card.publish_at && (
                     <span className="inline-flex items-center gap-1 text-[13px] text-muted">
                       <CalendarDays size={13} /> {whenAll(card.publish_at)}

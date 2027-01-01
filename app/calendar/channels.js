@@ -53,6 +53,13 @@ export function effectiveCaption(card, k) {
   return custom ? x.caption || "" : card.caption || "";
 }
 
+// An Instagram Reel posted as a trial (Hamed, Jan 1 2027): Instagram shows it to non-followers only, and it
+// reaches followers only when he shares it to them from the Instagram app.
+export function isTrialReel(card) {
+  const x = (card && card.channels && card.channels.instagram) || {};
+  return !!(x.on && x.trial && (x.format || "reel") === "reel");
+}
+
 export function onNetworks(card) {
   return NETWORKS.filter((n) => card.channels && card.channels[n.key] && card.channels[n.key].on);
 }

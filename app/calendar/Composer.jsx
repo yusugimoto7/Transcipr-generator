@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiAt } from "../editing/ui";
 import DrivePicker from "../DrivePicker";
 import AlbumEditor, { MAX_FILES } from "./AlbumEditor";
-import { NETWORKS, NET, effectiveCaption, thumbOf, statusName, netName, publishStateName } from "./channels";
+import { NETWORKS, NET, effectiveCaption, thumbOf, statusName, netName, publishStateName, isTrialReel } from "./channels";
 import { L, uiDir } from "../../lib/i18n";
 import { IG_ACCOUNTS, IG_ACCOUNT_NOTES, igPageOf } from "../../lib/calendar/igAccounts";
 import { publishStateOf } from "../../lib/calendar/publishState";
@@ -42,6 +42,15 @@ const blank = () => ({
 const PILL = { draft: "draft", pending: "pending", approved: "scheduled", scheduled: "scheduled", publishing: "scheduled", published: "published", failed: "failed" };
 export function StatusPill({ status }) {
   return <Badge variant={PILL[status] || "draft"}>{statusName(status)}</Badge>;
+}
+
+export function TrialTag({ card }) {
+  if (!isTrialReel(card)) return null;
+  return (
+    <Badge variant="pending" title={L("اول فقط به غیرفالوورها نشون داده می‌شه؛ به فالوورها فقط وقتی می‌رسه که خودت از اپ اینستاگرام بفرستیش", "Shown to non-followers first; it reaches followers only when you share it to them from the Instagram app")}>
+      {L("ریلز آزمایشی", "Trial reel")}
+    </Badge>
+  );
 }
 
 export function NetChip({ k, state }) {
@@ -302,6 +311,12 @@ export default function Composer({ boards, boardId, cardId, start, me, channels,
                       <option value="post">{L("پست فید (عکس یا کاروسل)", "Feed post (image or carousel)")}</option>
                       <option value="story">{L("استوری (هر فایل یک استوری)", "Stories (each file its own story)")}</option>
                     </select>
+                  )}
+                  {tab === "instagram" && (editing.format || "reel") === "reel" && (
+                    <label className={c.row} style={{ fontSize: 13 }} title={L("اینستاگرام اول فقط به غیرفالوورها نشونش می‌ده. به فالوورها فقط وقتی می‌رسه که خودت از اپ اینستاگرام بفرستیش.", "Instagram shows it to non-followers first. It reaches your followers only when you share it to them from the Instagram app.")}>
+                      <input id="cmp-igtrial" type="checkbox" checked={!!editing.trial} disabled={locked} onChange={(e) => setCh("instagram", { trial: e.target.checked })} />
+                      {L("ریلز آزمایشی (اول فقط غیرفالوورها)", "Trial reel (non-followers first)")}
+                    </label>
                   )}
                 </div>
               )}
